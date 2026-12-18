@@ -442,10 +442,22 @@ Future<int> _runIOSPluginUnitTests(String testPluginPath) async {
     return compileCode;
   }
 
+<<<<<<< HEAD
   const deviceName = 'Pigeon-Test-iPhone';
   const deviceType = 'com.apple.CoreSimulator.SimDeviceType.iPhone-17';
   const deviceRuntime = 'com.apple.CoreSimulator.SimRuntime.iOS-26-2';
   const deviceOS = '26.2';
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+  const deviceName = 'Golubets-Test-iPhone';
+  const deviceType = 'com.apple.CoreSimulator.SimDeviceType.iPhone-14';
+  const deviceRuntime = 'com.apple.CoreSimulator.SimRuntime.iOS-26-2';
+  const deviceOS = '26.2';
+=======
+  const deviceName = 'Golubets-Test-iPhone';
+  const deviceType = 'com.apple.CoreSimulator.SimDeviceType.iPhone-14';
+  const deviceRuntime = 'com.apple.CoreSimulator.SimRuntime.iOS-27-2';
+  const deviceOS = '27.2';
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   await _createSimulator(deviceName, deviceType, deviceRuntime);
   return runXcodeBuild(
     '$examplePath/ios',

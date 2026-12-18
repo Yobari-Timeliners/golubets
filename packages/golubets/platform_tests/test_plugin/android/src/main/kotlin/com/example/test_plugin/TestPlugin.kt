@@ -6,6 +6,7 @@ package com.example.test_plugin
 
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,12 +14,32 @@ import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding
 import java.lang.ref.WeakReference
+<<<<<<< HEAD
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+=======
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+<<<<<<< HEAD
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+import kotlinx.coroutines.suspendCancellableCoroutine
+=======
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -40,7 +61,6 @@ class TestPlugin :
   internal var niMessageApiImpl: NativeInteropIntegrationTests? = null
   private var niReservedNamesImpl: NativeInteropReservedNamesHostApiImpl? = null
   private var niSealedClassImpl: NativeInteropSealedClassHostApiImpl? = null
-  private var eventChannelOne: StreamConsistentNumbersEventChannel? = null
 
   override fun onAttachedToEngine(binding: FlutterPluginBinding) {
     coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -68,6 +88,7 @@ class TestPlugin :
     proxyApiRegistrar = ProxyApiRegistrar(binding.binaryMessenger)
     proxyApiRegistrar!!.setUp()
 
+<<<<<<< HEAD
     StreamEventsStreamHandler.register(binding.binaryMessenger, SendClass)
     StreamIntsStreamHandler.register(binding.binaryMessenger, SendInts)
     // Store one handler to exercise the handler removal codepath, and discard
@@ -82,10 +103,30 @@ class TestPlugin :
     SealedClassApi.setUp(binding.binaryMessenger, this)
     KotlinNestedSealedApi.setUp(binding.binaryMessenger, this)
     HostGenericApi.setUp(binding.binaryMessenger, this)
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+    StreamEventsStreamHandler.register(binding.binaryMessenger, SendClass)
+    StreamIntsStreamHandler.register(binding.binaryMessenger, SendInts)
+    // Store one handler to exercise the handler removal codepath, and discard
+    // the other to test that the return value can be safely ignored.
+    val streamHandlerOne = SendConsistentNumbers(1)
+    eventChannelOne =
+        StreamConsistentNumbersStreamHandler.register(
+            binding.binaryMessenger, streamHandlerOne, "1")
+    streamHandlerOne.onCancelled = { eventChannelOne?.setStreamHandler(null) }
+    StreamConsistentNumbersStreamHandler.register(
+        binding.binaryMessenger, SendConsistentNumbers(2), "2")
+=======
+    StreamHostTestApi.setUp(binding.binaryMessenger, StreamHostTestApiImpl())
+    StreamHostTestApi.setUp(binding.binaryMessenger, StreamHostTestApiImpl(100), "1")
+    StreamHostTestApi.setUp(binding.binaryMessenger, StreamHostTestApiImpl(200), "2")
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     HostCallbackCoreApi.setUp(binding.binaryMessenger, null)
+    StreamHostTestApi.setUp(binding.binaryMessenger, null)
+    StreamHostTestApi.setUp(binding.binaryMessenger, null, "1")
+    StreamHostTestApi.setUp(binding.binaryMessenger, null, "2")
     niMessageApiImpl?.let { NativeInteropHostIntegrationCoreApiRegistrar().unregister(it, binding) }
     niMessageApiImpl = null
     niReservedNamesImpl?.let {
@@ -3025,6 +3066,7 @@ class NativeInteropReservedNamesHostApiImpl(private val binding: FlutterPluginBi
   }
 }
 
+<<<<<<< HEAD
 object SendInts : StreamIntsStreamHandler() {
   val handler = Handler(Looper.getMainLooper())
 
@@ -3114,6 +3156,98 @@ class SendConsistentNumbers(private val numberToSend: Long) :
   }
 }
 
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+object SendInts : StreamIntsStreamHandler() {
+  val handler = Handler(Looper.getMainLooper())
+
+  override fun onListen(p0: Any?, sink: GolubetsEventSink<Long>) {
+    var count: Long = 0
+    val r: Runnable =
+        object : Runnable {
+          override fun run() {
+            handler.post {
+              if (count >= 5) {
+                sink.endOfStream()
+              } else {
+                sink.success(count)
+                count++
+                handler.postDelayed(this, 10)
+              }
+            }
+          }
+        }
+    handler.postDelayed(r, 10)
+  }
+}
+
+object SendClass : StreamEventsStreamHandler() {
+  val handler = Handler(Looper.getMainLooper())
+  val eventList =
+      listOf(
+          IntEvent(1),
+          StringEvent("string"),
+          BoolEvent(false),
+          DoubleEvent(3.14),
+          ObjectsEvent(true),
+          EnumEvent(EventEnum.FORTY_TWO),
+          ClassEvent(EventAllNullableTypes(aNullableInt = 0)),
+          EmptyEvent())
+
+  override fun onListen(p0: Any?, sink: GolubetsEventSink<PlatformEvent>) {
+    var count = 0
+    val r: Runnable =
+        object : Runnable {
+          override fun run() {
+            if (count >= eventList.size) {
+              sink.endOfStream()
+            } else {
+              handler.post {
+                sink.success(eventList[count])
+                count++
+              }
+              handler.postDelayed(this, 10)
+            }
+          }
+        }
+    handler.postDelayed(r, 10)
+  }
+}
+
+class SendConsistentNumbers(private val numberToSend: Long) :
+    StreamConsistentNumbersStreamHandler() {
+  private val handler = Handler(Looper.getMainLooper())
+  var onCancelled: (() -> Unit)? = null
+
+  override fun onListen(p0: Any?, sink: GolubetsEventSink<Long>) {
+    var count = 0
+    val r: Runnable =
+        object : Runnable {
+          override fun run() {
+            if (count >= 10) {
+              sink.endOfStream()
+            } else {
+              handler.post {
+                sink.success(numberToSend)
+                count++
+              }
+              handler.postDelayed(this, 10)
+            }
+          }
+        }
+    handler.postDelayed(r, 10)
+  }
+
+  // Closing the stream causes the Dart side to send a "cancel" call, so any
+  // handler removal must wait until that call has been received. Removing the
+  // handler immediately after endOfStream races with the "cancel" call, which
+  // then fails with a MissingPluginException.
+  override fun onCancel(p0: Any?) {
+    onCancelled?.invoke()
+  }
+}
+
+=======
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 class NativeInteropSealedClassHostApiImpl(private val binding: FlutterPluginBinding? = null) :
     NativeInteropSealedClassHostApi {
   override fun echoShape(shape: NativeInteropShape): NativeInteropShape {
@@ -3142,5 +3276,98 @@ class NativeInteropSealedClassHostApiImpl(private val binding: FlutterPluginBind
     return NativeInteropSealedClassFlutterApiRegistrar()
         .getInstance(checkNotNull(binding))!!
         .echoShape(shape)
+  }
+}
+
+class StreamHostTestApiImpl(private val offset: Long = 0) : StreamHostTestApi {
+  private val cancelledStreamCount = AtomicLong(0)
+
+  override fun streamNumbers(count: Long, start: Long): Flow<Long> = flow {
+    try {
+      for (i in 0 until count) {
+        emit(offset + start + i)
+        delay(5)
+      }
+    } catch (e: CancellationException) {
+      cancelledStreamCount.incrementAndGet()
+      throw e
+    }
+  }
+
+  override fun streamPlatformEvents(): Flow<PlatformEvent> = flow {
+    val events =
+        listOf(
+            IntEvent(1),
+            StringEvent("string"),
+            BoolEvent(false),
+            DoubleEvent(3.14),
+            ObjectsEvent(true),
+            EnumEvent(EventEnum.FORTY_TWO),
+            ClassEvent(EventAllNullableTypes(aNullableInt = 0)),
+            EmptyEvent())
+    for (event in events) {
+      emit(event)
+      delay(5)
+    }
+  }
+
+  override fun streamNullableInts(): Flow<Long?> = flow {
+    emit(1L)
+    emit(null)
+    emit(2L)
+  }
+
+  override fun streamError(customError: Boolean): Flow<Long> = flow {
+    emit(1L)
+    if (customError) {
+      throw EventChannelTestsError("error_code", "error_message", "error_details")
+    } else {
+      throw IllegalStateException("boom")
+    }
+  }
+
+  override fun streamNullableEnumMap(filter: Map<EventEnum?, String?>?): Flow<String?> = flow {
+    emit(if (filter == null) null else "count:${filter.size}")
+  }
+
+  override fun streamViaCallback(
+      prefix: String,
+      count: Long,
+      sink: EventChannelTestsGolubetsEventSink<String>
+  ): AutoCloseable? {
+    val handlerThread = HandlerThread("golubets-callback-stream").apply { start() }
+    val handler = Handler(handlerThread.looper)
+    var index = 0L
+    val cancelled = AtomicBoolean(false)
+    val runnable =
+        object : Runnable {
+          override fun run() {
+            if (cancelled.get()) {
+              handlerThread.quitSafely()
+              return
+            }
+            if (index >= count) {
+              sink.endOfStream()
+              handlerThread.quitSafely()
+            } else {
+              sink.success("$prefix:$index")
+              index++
+              handler.postDelayed(this, 5)
+            }
+          }
+        }
+    handler.postDelayed(runnable, 5)
+    return AutoCloseable {
+      cancelled.set(true)
+      cancelledStreamCount.incrementAndGet()
+      handler.removeCallbacks(runnable)
+      handlerThread.quitSafely()
+    }
+  }
+
+  override fun getCancelledStreamCount(): Long = cancelledStreamCount.get()
+
+  override fun resetCancelledStreamCount() {
+    cancelledStreamCount.set(0)
   }
 }
