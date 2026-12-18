@@ -21,9 +21,19 @@ Native Interop calls are direct in-process function calls across the C ABI (FFI)
   * **Platform UI Affinity**: Native APIs that manipulate UI (such as UIKit views or Android `Activity`/views) must run on the platform's main thread. If invoked from a background isolate, native code must explicitly dispatch to the main thread (`DispatchQueue.main.async` in Swift, `Handler(Looper.getMainLooper()).post` in Kotlin) before interacting with UI APIs.
 * **Flutter APIs (Native → Dart)**:
   * Synchronous callbacks into Dart are isolate-local and must be invoked from the isolate that registered them.
+<<<<<<< HEAD
 * **Unsupported Golubets Features (`@TaskQueue`, `@EventChannelApi`, `@ProxyApi`)**:
   * Platform channels queue work onto engine background threads; Native Interop executes directly on the caller thread. Specifying `@TaskQueue` results in a code generation error. To run host operations on background threads, annotate the method with `@async` in the Golubets file and implement it using Swift `async` or Kotlin `suspend` functions (with `DispatchQueue.global` or `Dispatchers.IO`).
   * `@EventChannelApi` and `@ProxyApi` are not supported with Native Interop (`useFfi` / `useJni`); move them to a separate Golubets file without `useFfi` / `useJni`. Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file when using multiple Swift FFI files in the same module).
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+* **Unsupported Pigeon Features (`@TaskQueue`, `@EventChannelApi`, `@ProxyApi`)**:
+  * Platform channels queue work onto engine background threads; Native Interop executes directly on the caller thread. Specifying `@TaskQueue` results in a code generation error. To run host operations on background threads, annotate the method with `@async` in the Pigeon file and implement it using Swift `async` or Kotlin `suspend` functions (with `DispatchQueue.global` or `Dispatchers.IO`).
+  * `@EventChannelApi` and `@ProxyApi` are not supported with Native Interop (`useFfi` / `useJni`); move them to a separate Pigeon file without `useFfi` / `useJni`. Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file when using multiple Swift FFI files in the same module).
+=======
+* **Unsupported Pigeon Features (`@TaskQueue`, `Stream<T>`, `@ProxyApi`)**:
+  * Platform channels queue work onto engine background threads; Native Interop executes directly on the caller thread. Specifying `@TaskQueue` results in a code generation error. To run host operations on background threads, annotate the method with `@async` in the Pigeon file and implement it using Swift `async` or Kotlin `suspend` functions (with `DispatchQueue.global` or `Dispatchers.IO`).
+  * `@HostApi` `Stream<T>` methods and `@ProxyApi` are not supported with Native Interop (`useFfi` / `useJni`); move them to a separate Pigeon file without `useFfi` / `useJni`. Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file when using multiple Swift FFI files in the same module).
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 
 ---
 

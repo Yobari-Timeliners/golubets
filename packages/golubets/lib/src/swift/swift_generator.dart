@@ -321,18 +321,6 @@ class SwiftProxyApiOptions {
   final bool supportsMacos;
 }
 
-/// Options for Swift implementation of Event Channels.
-class SwiftEventChannelOptions {
-  /// Constructs a [SwiftEventChannelOptions].
-  const SwiftEventChannelOptions({this.includeSharedClasses = true});
-
-  /// Whether to include the error class in generation.
-  ///
-  /// This should only ever be set to false if you have another generated
-  /// Swift file with Event Channels in the same directory.
-  final bool includeSharedClasses;
-}
-
 // Prefix used mapping prefixed class names for language outputs.
 String _classNamePrefix = '';
 
@@ -1387,7 +1375,7 @@ private enum $codec {
     Indent indent, {
     required String dartPackageName,
   }) {
-    if (generatorOptions.useFfi && !root.containsEventChannel && !root.containsProxyApi) {
+    if (generatorOptions.useFfi && !root.containsProxyApi) {
       _writeFfiCodec(indent, root);
       if (generatorOptions.useFfiHybrid) {
         _writeFfiInteropCodec(generatorOptions, root, indent);
@@ -1557,12 +1545,6 @@ private enum $codec {
       indent.writeln('static let shared = $codecName(readerWriter: $readerWriterName())');
     });
     indent.newln();
-    if (root.containsEventChannel) {
-      indent.writeln(
-        'var ${_getMethodCodecVarName(generatorOptions)} = FlutterStandardMethodCodec(readerWriter: $readerWriterName());',
-      );
-      indent.newln();
-    }
   }
 
   void _writeDataClassSignature(
@@ -2404,12 +2386,7 @@ if (wrapped == nil) {
           final comma = getFieldsInSerializationOrder(classDefinition).last == field ? '' : ',';
           // Force-casting nullable enums in maps doesn't work the same as other types.
           // It needs soft-casting followed by force unwrapping.
-          final forceUnwrapMapWithNullableEnums =
-              (field.type.baseName == 'Map' &&
-                  !field.type.isNullable &&
-                  field.type.typeArguments.any((TypeDeclaration type) => type.isEnum))
-              ? '!'
-              : '';
+          final String forceUnwrapMapWithNullableEnums = _enumMapForceUnwrap(field.type);
           indent.writeln('${field.name}: ${field.name}$forceUnwrapMapWithNullableEnums$comma');
         }
       });
@@ -3334,7 +3311,17 @@ if (wrapped == nil) {
             parameters: method.parameters,
             returnType: method.returnType,
             errorTypeName: 'Error',
+<<<<<<< HEAD
             asynchronousType: _hostMethodAsynchronousType(method, generatorOptions),
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+            isAsynchronous: method.isAsynchronous,
+            isAsynchronousCallback: method.isAsynchronousCallback,
+=======
+            isAsynchronous: method.isAsynchronous,
+            isAsynchronousCallback: method.isAsynchronousCallback,
+            isStream: method.isStream,
+            classNamePrefix: _classNamePrefix,
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
             swiftFunction: method.swiftFunction,
             ffiUserApi: generatorOptions.useFfi,
             isPublic: false,
@@ -3350,8 +3337,19 @@ if (wrapped == nil) {
     indent.writeln(
       '$_docCommentPrefix Generated setup class from Golubets to handle messages through the `binaryMessenger`.',
     );
+<<<<<<< HEAD
     indent.write('public class ${apiName}Setup ');
     indent.addScoped('{', '}', () {
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+    indent.writeScoped('class ${apiName}Setup {', '}', () {
+=======
+    indent.writeScoped('class ${apiName}Setup {', '}', () {
+      if (api.methods.any((Method m) => m.isStream)) {
+        indent.writeln(
+          'private static let streamRegistry = ${_classNamePrefix}GolubetsStreamRegistry()',
+        );
+      }
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
       indent.writeln(
         'static var codec: FlutterStandardMessageCodec { ${_getMessageCodecName(generatorOptions)}.shared }',
       );
@@ -3367,7 +3365,7 @@ if (wrapped == nil) {
         );
         String? serialBackgroundQueue;
         if (api.methods.any(
-          (Method m) => m.taskQueueType == TaskQueueType.serialBackgroundThread,
+          (Method m) => !m.isStream && m.taskQueueType == TaskQueueType.serialBackgroundThread,
         )) {
           serialBackgroundQueue = 'taskQueue';
           // TODO(stuartmorgan): Remove the ? once macOS supports task queues
@@ -3382,6 +3380,7 @@ if (wrapped == nil) {
 #endif''');
         }
         for (final Method method in api.methods) {
+<<<<<<< HEAD
           _writeHostMethodMessageHandler(
             indent,
             name: method.name,
@@ -3395,6 +3394,51 @@ if (wrapped == nil) {
                 ? serialBackgroundQueue
                 : null,
           );
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+          _writeHostMethodMessageHandler(
+            indent,
+            name: method.name,
+            channelName: '${makeChannelName(api, method, dartPackageName)}\\(channelSuffix)',
+            parameters: method.parameters,
+            returnType: method.returnType,
+            isAsynchronous: method.isAsynchronous,
+            isAsynchronousCallback: method.isAsynchronousCallback,
+            swiftFunction: method.swiftFunction,
+            documentationComments: method.documentationComments,
+            serialBackgroundQueue: method.taskQueueType == TaskQueueType.serialBackgroundThread
+                ? serialBackgroundQueue
+                : null,
+          );
+=======
+          final channelName = '${makeChannelName(api, method, dartPackageName)}\\(channelSuffix)';
+          if (method.isStream) {
+            _writeHostStreamMessageHandler(
+              indent,
+              name: method.name,
+              channelName: channelName,
+              parameters: method.parameters,
+              returnType: method.returnType,
+              isAsynchronousCallback: method.isAsynchronousCallback,
+              swiftFunction: method.swiftFunction,
+              documentationComments: method.documentationComments,
+            );
+          } else {
+            _writeHostMethodMessageHandler(
+              indent,
+              name: method.name,
+              channelName: channelName,
+              parameters: method.parameters,
+              returnType: method.returnType,
+              isAsynchronous: method.isAsynchronous,
+              isAsynchronousCallback: method.isAsynchronousCallback,
+              swiftFunction: method.swiftFunction,
+              documentationComments: method.documentationComments,
+              serialBackgroundQueue: method.taskQueueType == TaskQueueType.serialBackgroundThread
+                  ? serialBackgroundQueue
+                  : null,
+            );
+          }
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
         }
       });
     });
@@ -3800,6 +3844,14 @@ if (wrapped == nil) {
     } else {
       return '$value as! ${_swiftTypeForDartType(type, ffiTypedData: ffiTypedData)}';
     }
+  }
+
+  static String _enumMapForceUnwrap(TypeDeclaration type) {
+    return type.baseName == 'Map' &&
+            !type.isNullable &&
+            type.typeArguments.any((TypeDeclaration t) => t.isEnum)
+        ? '!'
+        : '';
   }
 
   void _writeGenericCasting({
@@ -4256,6 +4308,9 @@ enum ${_classNamePrefix}GolubetsInternalNumberType: Int {
 
     _writeGolubetsInternal(generatorOptions, root, indent);
     _writeNilOrValue(indent);
+    if (!generatorOptions.useFfi && root.containsHostStream) {
+      _writeChannelStreamUtilities(root, indent);
+    }
     if (_needsEngineKeys(generatorOptions, root)) {
       _writePigeonEngineKeys(indent);
     }
@@ -4340,116 +4395,6 @@ fileprivate enum GolubetsEngineKeys {
     }
   #endif
 }''');
-  }
-
-  @override
-  void writeEventChannelApi(
-    InternalSwiftOptions generatorOptions,
-    Root root,
-    Indent indent,
-    AstEventChannelApi api, {
-    required String dartPackageName,
-  }) {
-    indent.newln();
-    // TODO(tarrinneal): Prefix this class to avoid name collisions.
-    indent.format('''
-      private class GolubetsStreamHandler<ReturnType>: NSObject, FlutterStreamHandler {
-        private let wrapper: GolubetsEventChannelWrapper<ReturnType>
-        private var golubetsSink: GolubetsEventSink<ReturnType>? = nil
-
-        init(wrapper: GolubetsEventChannelWrapper<ReturnType>) {
-          self.wrapper = wrapper
-        }
-
-        func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink)
-          -> FlutterError?
-        {
-          golubetsSink = GolubetsEventSink<ReturnType>(events)
-          wrapper.onListen(withArguments: arguments, sink: golubetsSink!)
-          return nil
-        }
-
-        func onCancel(withArguments arguments: Any?) -> FlutterError? {
-          golubetsSink = nil
-          wrapper.onCancel(withArguments: arguments)
-          return nil
-        }
-      }''');
-    if (api.swiftOptions?.includeSharedClasses ?? true) {
-      // TODO(tarrinneal): Prefix these classes to avoid name collisions.
-      indent.format('''
-
-      class GolubetsEventChannelWrapper<ReturnType> {
-        func onListen(withArguments arguments: Any?, sink: GolubetsEventSink<ReturnType>) {}
-        func onCancel(withArguments arguments: Any?) {}
-      }
-
-      class GolubetsEventSink<ReturnType> {
-        private let sink: FlutterEventSink
-
-        init(_ sink: @escaping FlutterEventSink) {
-          self.sink = sink
-        }
-
-        func success(_ value: ReturnType) {
-          sink(value)
-        }
-
-        func error(code: String, message: String?, details: Any?) {
-          sink(FlutterError(code: code, message: message, details: details))
-        }
-
-        func endOfStream() {
-          sink(FlutterEndOfEventStream)
-        }
-
-      }
-      ''');
-    }
-    addDocumentationComments(indent, api.documentationComments, _docCommentSpec);
-    for (final Method func in api.methods) {
-      final channelClassName = '${toUpperCamelCase(func.name)}EventChannel';
-      final streamHandlerClassName = '${toUpperCamelCase(func.name)}StreamHandler';
-      indent.format('''
-        /// A typed channel for communicating with the Flutter application using asynchronous event streams.
-        class $channelClassName {
-          private let channel: FlutterEventChannel
-
-          init(messenger: FlutterBinaryMessenger, instanceName: String = "") {
-            var channelName = "${makeChannelName(api, func, dartPackageName)}"
-            if !instanceName.isEmpty {
-              channelName += ".\\(instanceName)"
-            }
-            channel = FlutterEventChannel(name: channelName, binaryMessenger: messenger, codec: ${_getMethodCodecVarName(generatorOptions)})
-          }
-
-          /// Sets the stream handler for this channel, replacing any previous handler.
-          /// 
-          /// Pass `nil` to remove the event channel registration.
-          func setStreamHandler(_ streamHandler: $streamHandlerClassName?) {
-            let internalHandler = streamHandler.map({ GolubetsStreamHandler<${_swiftTypeForDartType(func.returnType)}>(wrapper: \$0) })
-            channel.setStreamHandler(internalHandler)
-          }
-        }
-
-        class $streamHandlerClassName: GolubetsEventChannelWrapper<${_swiftTypeForDartType(func.returnType)}> {
-          /// Creates and returns a new event channel that calls the provided stream handler.
-          /// 
-          /// The returned channel can be stored to allow changing or removing the stream handler.
-          /// If the handler will not be changed for the lifetime of the engine associated with the messenger,
-          /// the return value can be ignored.
-          @discardableResult static func register(
-            with messenger: FlutterBinaryMessenger,
-            instanceName: String = "",
-            streamHandler: $streamHandlerClassName
-          ) -> $channelClassName {
-            let channel = $channelClassName(messenger: messenger, instanceName: instanceName)
-            channel.setStreamHandler(streamHandler)
-            return channel
-          }
-        }
-      ''');
-    }
   }
 
   void _writeFlutterMethod(
@@ -4564,11 +4509,7 @@ fileprivate enum GolubetsEngineKeys {
               type: returnType,
             );
             // There is a swift bug with unwrapping maps of nullable Enums;
-            final enumMapForceUnwrap =
-                returnType.baseName == 'Map' &&
-                    returnType.typeArguments.any((TypeDeclaration type) => type.isEnum)
-                ? '!'
-                : '';
+            final String enumMapForceUnwrap = _enumMapForceUnwrap(returnType);
             indent.writeln(resumeSuccess('result$enumMapForceUnwrap'));
           }
         });
@@ -4586,6 +4527,586 @@ fileprivate enum GolubetsEngineKeys {
         },
       );
     }
+  }
+
+  void _writeChannelStreamUtilities(Root root, Indent indent) {
+    final String prefix = _classNamePrefix;
+    final bool hasCallbackStreams = root.apis.whereType<AstHostApi>().any(
+      (AstHostApi api) =>
+          api.methods.any((Method method) => method.isStream && method.isAsynchronousCallback),
+    );
+    final bool hasAsyncThrowingStreams = root.apis.whereType<AstHostApi>().any(
+      (AstHostApi api) =>
+          api.methods.any((Method method) => method.isStream && !method.isAsynchronousCallback),
+    );
+    if (hasCallbackStreams) {
+      indent.newln();
+      indent.format('''
+private final class ${prefix}GolubetsMessageBox: @unchecked Sendable {
+  let value: [Any?]
+  init(_ value: [Any?]) {
+    self.value = value
+  }
+}''');
+    }
+    if (hasAsyncThrowingStreams) {
+      indent.newln();
+      indent.format('''
+private final class ${prefix}GolubetsStreamBox<Element>: @unchecked Sendable {
+  let stream: AsyncThrowingStream<Element, Error>
+  init(_ stream: AsyncThrowingStream<Element, Error>) {
+    self.stream = stream
+  }
+}
+
+private final class ${prefix}GolubetsStreamTaskHandle: @unchecked Sendable {
+  private let lock = NSLock()
+  private var task: Task<Void, Never>?
+  private var cancelled = false
+
+  func attach(_ task: Task<Void, Never>) {
+    let shouldCancel = lock.withLock { () -> Bool in
+      if cancelled {
+        return true
+      }
+      self.task = task
+      return false
+    }
+    if shouldCancel {
+      task.cancel()
+    }
+  }
+
+  func cancel() {
+    let currentTask = lock.withLock { () -> Task<Void, Never>? in
+      cancelled = true
+      let existing = task
+      task = nil
+      return existing
+    }
+    currentTask?.cancel()
+    // Keep currentTask alive past lock.unlock() so deallocation never runs while holding lock.
+    withExtendedLifetime(currentTask) {}
+  }
+}''');
+    }
+    indent.newln();
+    indent.writeScoped(
+      'private final class ${prefix}GolubetsChannelBox: @unchecked Sendable {',
+      '}',
+      () {
+        indent.format('''
+private let channel: FlutterBasicMessageChannel
+private let lock = NSLock()
+private var closed = false
+
+init(_ channel: FlutterBasicMessageChannel) {
+  self.channel = channel
+}
+
+func close() {
+  lock.withLock {
+    closed = true
+  }
+}
+
+private var isClosed: Bool {
+  lock.withLock { closed }
+}''');
+        if (hasAsyncThrowingStreams) {
+          indent.newln();
+          indent.format('''
+@MainActor
+@discardableResult
+func sendOnMain(_ message: [Any?]) -> Bool {
+  guard !isClosed else { return false }
+  channel.sendMessage(message)
+  return true
+}''');
+        }
+        if (hasCallbackStreams) {
+          indent.newln();
+          indent.format('''
+func send(
+  _ message: [Any?],
+  closeAfterSend: Bool = false,
+  completion: (@Sendable () -> Void)? = nil
+) {
+  guard !isClosed else {
+    completion?()
+    return
+  }
+  if Thread.isMainThread {
+    channel.sendMessage(message)
+    if closeAfterSend {
+      close()
+    }
+    completion?()
+  } else {
+    let boxed = ${prefix}GolubetsMessageBox(message)
+    DispatchQueue.main.async {
+      if !self.isClosed {
+        self.channel.sendMessage(boxed.value)
+        if closeAfterSend {
+          self.close()
+        }
+      }
+      completion?()
+    }
+  }
+}''');
+        }
+      },
+    );
+    indent.newln();
+    indent.writeScoped(
+      'private final class ${prefix}GolubetsStreamRegistry: @unchecked Sendable {',
+      '}',
+      () {
+        indent.format('''
+static let dataFrameKind: Int64 = $streamDataFrameKind
+static let errorFrameKind: Int64 = $streamErrorFrameKind
+static let doneFrameKind: Int64 = $streamDoneFrameKind
+
+private struct StreamKey: Hashable {
+  let messengerKey: Int64
+  let channelName: String
+}
+
+private struct Entry {
+  let token: UInt64
+  let onCancel: () -> Void
+}
+
+private let lock = NSLock()
+private let messengerKeys = NSMapTable<AnyObject, NSNumber>(
+  keyOptions: [.weakMemory, .objectPointerPersonality],
+  valueOptions: [.strongMemory]
+)
+private var nextMessengerKey: Int64 = 1
+private var nextToken: UInt64 = 1
+private var subscriptions: [StreamKey: [Int64: Entry]] = [:]
+
+private func messengerKey(for messenger: FlutterBinaryMessenger) -> Int64 {
+  let obj = messenger as AnyObject
+  return lock.withLock {
+    if let existing = messengerKeys.object(forKey: obj) {
+      return existing.int64Value
+    }
+    let key = nextMessengerKey
+    nextMessengerKey += 1
+    messengerKeys.setObject(NSNumber(value: key), forKey: obj)
+    return key
+  }
+}
+
+@discardableResult
+private func register(
+  messengerKey: Int64,
+  channelName: String,
+  subscriptionId: Int64,
+  onCancel: @escaping () -> Void
+) -> UInt64 {
+  let key = StreamKey(messengerKey: messengerKey, channelName: channelName)
+  let (token, previous) = lock.withLock { () -> (UInt64, Entry?) in
+    let currentToken = nextToken
+    nextToken &+= 1
+    let existing = subscriptions[key, default: [:]].updateValue(
+      Entry(token: currentToken, onCancel: onCancel), forKey: subscriptionId)
+    return (currentToken, existing)
+  }
+  previous?.onCancel()
+  return token
+}
+
+@discardableResult
+private func remove(
+  messengerKey: Int64,
+  channelName: String,
+  subscriptionId: Int64,
+  token: UInt64
+) -> Bool {
+  let key = StreamKey(messengerKey: messengerKey, channelName: channelName)
+  let removed = lock.withLock { () -> Entry? in
+    guard subscriptions[key]?[subscriptionId]?.token == token else {
+      return nil
+    }
+    let existing = subscriptions[key]?.removeValue(forKey: subscriptionId)
+    if subscriptions[key]?.isEmpty == true {
+      subscriptions.removeValue(forKey: key)
+    }
+    return existing
+  }
+  let didRemove = removed != nil
+  // Keep removed alive past lock.unlock() so closure deallocation cannot re-enter lock.
+  withExtendedLifetime(removed) {}
+  return didRemove
+}
+
+private func cancel(messengerKey: Int64, channelName: String, subscriptionId: Int64) {
+  let key = StreamKey(messengerKey: messengerKey, channelName: channelName)
+  let action = lock.withLock { () -> (() -> Void)? in
+    let existing = subscriptions[key]?.removeValue(forKey: subscriptionId)?.onCancel
+    if subscriptions[key]?.isEmpty == true {
+      subscriptions.removeValue(forKey: key)
+    }
+    return existing
+  }
+  action?()
+}
+
+private func cancelAll(messenger: FlutterBinaryMessenger, channelName: String) {
+  let obj = messenger as AnyObject
+  let actions = lock.withLock { () -> [() -> Void] in
+    guard let messengerKey = messengerKeys.object(forKey: obj)?.int64Value else {
+      return []
+    }
+    let key = StreamKey(messengerKey: messengerKey, channelName: channelName)
+    return subscriptions.removeValue(forKey: key)?.values.map(\\.onCancel) ?? []
+  }
+  for action in actions {
+    action()
+  }
+}
+
+private func setUpControlChannel(
+  binaryMessenger: FlutterBinaryMessenger,
+  channelName: String,
+  codec: FlutterStandardMessageCodec,
+  onListen: ((
+    _ eventsChannel: FlutterBasicMessageChannel,
+    _ eventsChannelName: String,
+    _ messengerKey: Int64,
+    _ subscriptionId: Int64,
+    _ request: [Any?]
+  ) -> Void)? = nil
+) {
+  let eventsChannelName = "\\(channelName).events"
+  let controlChannel = FlutterBasicMessageChannel(
+    name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+  cancelAll(messenger: binaryMessenger, channelName: eventsChannelName)
+  guard let onListen = onListen else {
+    controlChannel.setMessageHandler(nil)
+    return
+  }
+  let messengerKey = self.messengerKey(for: binaryMessenger)
+  let eventsChannel = FlutterBasicMessageChannel(
+    name: eventsChannelName, binaryMessenger: binaryMessenger, codec: codec)
+  controlChannel.setMessageHandler { message, reply in
+    let request = message as! [Any?]
+    let action = request[0] as! String
+    let subscriptionId = request[1] as? Int64 ?? (request[1] as! NSNumber).int64Value
+    if action == "cancel" {
+      self.cancel(
+        messengerKey: messengerKey, channelName: eventsChannelName, subscriptionId: subscriptionId)
+      reply(wrapResult(nil))
+      return
+    }
+    guard action == "listen" else {
+      reply(
+        wrapError(
+          FlutterError(
+            code: "invalid-action",
+            message: "Unknown stream control action: \\(action)",
+            details: nil)))
+      return
+    }
+    onListen(eventsChannel, eventsChannelName, messengerKey, subscriptionId, request)
+    reply(wrapResult(nil))
+  }
+}''');
+        if (hasAsyncThrowingStreams) {
+          indent.newln();
+          indent.format('''
+func setUpStreamChannel<Element>(
+  binaryMessenger: FlutterBinaryMessenger,
+  channelName: String,
+  codec: FlutterStandardMessageCodec,
+  onListen: (([Any?]) -> AsyncThrowingStream<Element, Error>)?
+) {
+  setUpControlChannel(
+    binaryMessenger: binaryMessenger,
+    channelName: channelName,
+    codec: codec,
+    onListen: onListen.map { handler in
+      { eventsChannel, eventsChannelName, messengerKey, subscriptionId, request in
+        self.collectStream(
+          eventsChannel: eventsChannel,
+          eventsChannelName: eventsChannelName,
+          messengerKey: messengerKey,
+          subscriptionId: subscriptionId,
+          stream: handler(request)
+        )
+      }
+    }
+  )
+}
+
+private func collectStream<Element>(
+  eventsChannel: FlutterBasicMessageChannel,
+  eventsChannelName: String,
+  messengerKey: Int64,
+  subscriptionId: Int64,
+  stream: AsyncThrowingStream<Element, Error>
+) {
+  let channelBox = ${prefix}GolubetsChannelBox(eventsChannel)
+  let streamBox = ${prefix}GolubetsStreamBox(stream)
+  let taskHandle = ${prefix}GolubetsStreamTaskHandle()
+  let registrationToken = register(
+    messengerKey: messengerKey, channelName: eventsChannelName, subscriptionId: subscriptionId
+  ) {
+    channelBox.close()
+    taskHandle.cancel()
+  }
+  let task = Task { @MainActor in
+    do {
+      for try await event in streamBox.stream {
+        guard !Task.isCancelled, channelBox.sendOnMain([subscriptionId, ${prefix}GolubetsStreamRegistry.dataFrameKind, event]) else {
+          return
+        }
+      }
+      if !Task.isCancelled,
+        self.remove(
+          messengerKey: messengerKey,
+          channelName: eventsChannelName,
+          subscriptionId: subscriptionId,
+          token: registrationToken
+        )
+      {
+        channelBox.sendOnMain([subscriptionId, ${prefix}GolubetsStreamRegistry.doneFrameKind])
+      }
+    } catch {
+      let wasActive = self.remove(
+        messengerKey: messengerKey,
+        channelName: eventsChannelName,
+        subscriptionId: subscriptionId,
+        token: registrationToken
+      )
+      if !Task.isCancelled, wasActive {
+        channelBox.sendOnMain(
+          [subscriptionId, ${prefix}GolubetsStreamRegistry.errorFrameKind] + wrapError(error))
+      }
+    }
+  }
+  taskHandle.attach(task)
+}''');
+        }
+        if (hasCallbackStreams) {
+          indent.newln();
+          indent.format('''
+func setUpCallbackChannel<Element>(
+  binaryMessenger: FlutterBinaryMessenger,
+  channelName: String,
+  codec: FlutterStandardMessageCodec,
+  onListen: (([Any?], ${prefix}GolubetsEventSink<Element>) -> (() -> Void)?)?
+) {
+  setUpControlChannel(
+    binaryMessenger: binaryMessenger,
+    channelName: channelName,
+    codec: codec,
+    onListen: onListen.map { handler in
+      { eventsChannel, eventsChannelName, messengerKey, subscriptionId, request in
+        self.listenCallback(
+          eventsChannel: eventsChannel,
+          eventsChannelName: eventsChannelName,
+          messengerKey: messengerKey,
+          subscriptionId: subscriptionId
+        ) { (sink: ${prefix}GolubetsEventSink<Element>) in
+          handler(request, sink)
+        }
+      }
+    }
+  )
+}
+
+private func listenCallback<Element>(
+  eventsChannel: FlutterBasicMessageChannel,
+  eventsChannelName: String,
+  messengerKey: Int64,
+  subscriptionId: Int64,
+  starter: (${prefix}GolubetsEventSink<Element>) -> (() -> Void)?
+) {
+  let channelBox = ${prefix}GolubetsChannelBox(eventsChannel)
+  let sink = ${prefix}GolubetsEventSink<Element>(
+    subscriptionId: subscriptionId, channelBox: channelBox)
+  let registrationToken = register(
+    messengerKey: messengerKey, channelName: eventsChannelName, subscriptionId: subscriptionId
+  ) {
+    channelBox.close()
+    sink.close()
+  }
+  sink.attachOnClosed {
+    _ = self.remove(
+      messengerKey: messengerKey,
+      channelName: eventsChannelName,
+      subscriptionId: subscriptionId,
+      token: registrationToken
+    )
+  }
+  let cancelCallback = starter(sink)
+  sink.attachCancel(cancelCallback)
+}''');
+        }
+      },
+    );
+    if (hasCallbackStreams) {
+      indent.newln();
+      indent.format('''
+/// Sink passed to `@asyncCallback` stream methods to emit typed events, errors, or completion.
+final class ${prefix}GolubetsEventSink<ReturnType>: @unchecked Sendable {
+  private let subscriptionId: Int64
+  private let lock = NSLock()
+  private var channelBox: ${prefix}GolubetsChannelBox?
+  private var onClosed: (@Sendable () -> Void)?
+  private var cancelCallback: (() -> Void)?
+  private var terminated = false
+
+  fileprivate init(
+    subscriptionId: Int64,
+    channelBox: ${prefix}GolubetsChannelBox
+  ) {
+    self.subscriptionId = subscriptionId
+    self.channelBox = channelBox
+  }
+
+  fileprivate func attachOnClosed(_ onClosed: @escaping @Sendable () -> Void) {
+    lock.withLock {
+      if !terminated {
+        self.onClosed = onClosed
+      }
+    }
+  }
+
+  fileprivate func attachCancel(_ cancel: (() -> Void)?) {
+    guard let cancel = cancel else { return }
+    let shouldCancel = lock.withLock { () -> Bool in
+      if terminated {
+        return true
+      }
+      cancelCallback = cancel
+      return false
+    }
+    if shouldCancel {
+      cancel()
+    }
+  }
+
+  func success(_ value: ReturnType) {
+    let currentBox = lock.withLock { () -> ${prefix}GolubetsChannelBox? in
+      guard !terminated else { return nil }
+      return channelBox
+    }
+    currentBox?.send([subscriptionId, ${prefix}GolubetsStreamRegistry.dataFrameKind, value])
+  }
+
+  func error(code: String, message: String? = nil, details: Any? = nil) {
+    terminate(frame: [
+      subscriptionId, ${prefix}GolubetsStreamRegistry.errorFrameKind, code, message, details,
+    ])
+  }
+
+  func endOfStream() {
+    terminate(frame: [subscriptionId, ${prefix}GolubetsStreamRegistry.doneFrameKind])
+  }
+
+  private func terminate(frame: [Any?]) {
+    let result = lock.withLock {
+      () -> (${prefix}GolubetsChannelBox?, (@Sendable () -> Void)?, (() -> Void)?)? in
+      guard !terminated else { return nil }
+      terminated = true
+      let current = (channelBox, onClosed, cancelCallback)
+      channelBox = nil
+      onClosed = nil
+      cancelCallback = nil
+      return current
+    }
+    guard let (currentBox, closedAction, cancel) = result else { return }
+    if let currentBox {
+      currentBox.send(frame, closeAfterSend: true, completion: closedAction)
+    } else {
+      closedAction?()
+    }
+    cancel?()
+  }
+
+  fileprivate func close() {
+    let result = lock.withLock {
+      () -> (${prefix}GolubetsChannelBox?, (@Sendable () -> Void)?, (() -> Void)?)? in
+      guard !terminated else { return nil }
+      terminated = true
+      let current = (channelBox, onClosed, cancelCallback)
+      channelBox = nil
+      onClosed = nil
+      cancelCallback = nil
+      return current
+    }
+    guard let (currentBox, displacedOnClosed, cancel) = result else { return }
+    currentBox?.close()
+    cancel?()
+    // Keep displacedOnClosed alive past lock.unlock() so deallocation cannot re-enter lock.
+    withExtendedLifetime(displacedOnClosed) {}
+  }
+}''');
+    }
+  }
+
+  void _writeHostStreamMessageHandler(
+    Indent indent, {
+    required String name,
+    required String channelName,
+    required Iterable<Parameter> parameters,
+    required TypeDeclaration returnType,
+    required bool isAsynchronousCallback,
+    required String? swiftFunction,
+    List<String> documentationComments = const <String>[],
+  }) {
+    final components = _SwiftFunctionComponents(
+      name: name,
+      parameters: parameters,
+      returnType: returnType,
+      swiftFunction: swiftFunction,
+    );
+    final String returnTypeString = _nullSafeSwiftTypeForDartType(returnType);
+    final requestParam = components.arguments.isEmpty ? '_' : 'request';
+    final setUpCall = isAsynchronousCallback
+        ? 'streamRegistry.setUpCallbackChannel('
+        : 'streamRegistry.setUpStreamChannel(';
+    final closureHeader = isAsynchronousCallback
+        ? '{ ($requestParam: [Any?], sink: ${_classNamePrefix}GolubetsEventSink<$returnTypeString>) in'
+        : '{ ($requestParam: [Any?]) in';
+    addDocumentationComments(indent, documentationComments, _docCommentSpec);
+    indent.writeScoped(setUpCall, ')', () {
+      indent.writeln('binaryMessenger: binaryMessenger,');
+      indent.writeln('channelName: "$channelName",');
+      indent.writeln('codec: codec,');
+      indent.writeScoped('onListen: api.map { api in', '}', () {
+        indent.writeScoped(closureHeader, '}', () {
+          final methodArgument = <String>[];
+          enumerate(components.arguments, (int index, _SwiftFunctionArgument arg) {
+            final String argName = _getSafeArgumentName(index, arg.namedType);
+            final argIndex = 'request[${index + 2}]';
+            final String fieldType = _swiftTypeForDartType(arg.type);
+            final String enumMapForceUnwrap = _enumMapForceUnwrap(arg.type);
+            _writeGenericCasting(
+              indent: indent,
+              value: argIndex,
+              variableName: argName,
+              fieldType: fieldType,
+              type: arg.type,
+            );
+            if (arg.label == '_') {
+              methodArgument.add('$argName$enumMapForceUnwrap');
+            } else {
+              methodArgument.add('${arg.label ?? arg.name}: $argName$enumMapForceUnwrap');
+            }
+          });
+          if (isAsynchronousCallback) {
+            methodArgument.add('sink: sink');
+          }
+          indent.writeln('return api.${components.name}(${methodArgument.join(', ')})');
+        });
+      });
+    });
   }
 
   void _writeHostMethodMessageHandler(
@@ -4647,11 +5168,7 @@ fileprivate enum GolubetsEngineKeys {
             final argIndex = 'args[$index]';
             final String fieldType = _swiftTypeForDartType(arg.type);
             // There is a swift bug with unwrapping maps of nullable Enums;
-            final enumMapForceUnwrap =
-                arg.type.baseName == 'Map' &&
-                    arg.type.typeArguments.any((TypeDeclaration type) => type.isEnum)
-                ? '!'
-                : '';
+            final String enumMapForceUnwrap = _enumMapForceUnwrap(arg.type);
 
             _writeGenericCasting(
               indent: indent,
@@ -5737,11 +6254,6 @@ String _getMessageCodecName(InternalSwiftOptions options) {
   return toUpperCamelCase('${options.fileSpecificClassNameComponent}GolubetsCodec');
 }
 
-/// Calculates the name of the codec that will be generated for [api].
-String _getMethodCodecVarName(InternalSwiftOptions options) {
-  return '${toLowerCamelCase(options.fileSpecificClassNameComponent ?? '')}GolubetsMethodCodec';
-}
-
 String _getErrorClassName(InternalSwiftOptions generatorOptions) {
   return generatorOptions.errorClassName ?? 'GolubetsError';
 }
@@ -6099,6 +6611,14 @@ String _getMethodSignature({
   required TypeDeclaration returnType,
   required String errorTypeName,
   bool ffiUserApi = false,
+<<<<<<< HEAD
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+  bool isAsynchronousCallback = false,
+=======
+  bool isAsynchronousCallback = false,
+  bool isStream = false,
+  String classNamePrefix = '',
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   bool isMainActor = false,
   String? swiftFunction,
   bool ffiBridgeApi = false,
@@ -6165,6 +6685,7 @@ String _getMethodSignature({
     }
   }
 
+<<<<<<< HEAD
   if (asynchronousType.isCallback) {
     if (parameters.isEmpty) {
       return '${public}func ${components.name}(completion: @escaping (Result<$returnTypeString, $errorTypeName>) -> Void)';
@@ -6185,6 +6706,26 @@ String _getMethodSignature({
     } else {
       return '$mainActorPrefix${public}func ${components.name}($parameterSignature)$asyncKeyword$throwsKeyword -> $returnTypeString';
     }
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+  if (isAsynchronous && !isAsynchronousCallback) {
+    final mainActorPrefix = isMainActor ? '@MainActor ' : '';
+    final returnTypeSuffix = returnType.isVoid ? '' : ' -> $returnTypeString';
+    return '${mainActorPrefix}func ${components.name}($parameterSignature) async throws$returnTypeSuffix';
+=======
+  if (isStream) {
+    if (isAsynchronousCallback) {
+      final sinkParam = 'sink: ${classNamePrefix}GolubetsEventSink<$returnTypeString>';
+      final params = parameters.isEmpty ? sinkParam : '$parameterSignature, $sinkParam';
+      return 'func $methodName($params) -> (() -> Void)?';
+    }
+    return 'func ${components.name}($parameterSignature) -> AsyncThrowingStream<$returnTypeString, Error>';
+  }
+
+  if (isAsynchronous && !isAsynchronousCallback) {
+    final mainActorPrefix = isMainActor ? '@MainActor ' : '';
+    final returnTypeSuffix = returnType.isVoid ? '' : ' -> $returnTypeString';
+    return '${mainActorPrefix}func ${components.name}($parameterSignature) async throws$returnTypeSuffix';
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   }
 }
 

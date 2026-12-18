@@ -1,11 +1,21 @@
 name: golubets
 description: Code generator tool to make communication between Flutter and the host platform type-safe and easier.
+<<<<<<< HEAD
 repository: https://github.com/Yobari-Timeliners/golubets
 issue_tracker: https://github.com/Yobari-Timeliners/golubets/issues
 version: 3.0.0 # This must match the version in lib/src/generator_tools.dart
 screenshots:
   - description: 'Some tasty and yummy golubets'
     path: 'art/golubets.png'
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+repository: https://github.com/flutter/packages/tree/main/packages/pigeon
+issue_tracker: https://github.com/flutter/flutter/issues?q=is%3Aissue+is%3Aopen+label%3A%22p%3A+pigeon%22
+version: 30.0.4 # This must match the version in lib/src/generator_tools.dart
+=======
+repository: https://github.com/flutter/packages/tree/main/packages/pigeon
+issue_tracker: https://github.com/flutter/flutter/issues?q=is%3Aissue+is%3Aopen+label%3A%22p%3A+pigeon%22
+version: 31.0.0 # This must match the version in lib/src/generator_tools.dart
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 
 environment:
   sdk: ^3.12.0
@@ -34,6 +44,7 @@ dev_dependencies:
   # JNIgen's renamer, then update the version linked in its doc comment.
   jnigen: 1.0.1
   objective_c: ^9.6.2
+  skills_lint: ^0.5.5
   swift2objc: 0.3.1
   swiftgen: 0.2.0
   test: ^1.11.1

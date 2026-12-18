@@ -33,9 +33,16 @@ const DocumentCommentSpecification docCommentSpec = DocumentCommentSpecification
 /// The custom codec used for all golubets APIs.
 const String _golubetsMessageCodec = '_GolubetsCodec';
 
+<<<<<<< HEAD
 /// Name of field used for host API codec.
 const String _golubetsMethodChannelCodec = 'golubetsMethodCodec';
 
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+/// Name of field used for host API codec.
+const String _golubetsMethodCodec = 'golubetsMethodCodec';
+
+=======
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 const String _overflowClassName = '_GolubetsCodecOverflow';
 
 /// The default library import prefix for generated Dart FFI bridge code.
@@ -1620,12 +1627,22 @@ class DartGenerator extends StructuredGenerator<InternalDartOptions> {
         });
       });
     });
+<<<<<<< HEAD
     if (root.containsEventChannel) {
       indent.newln();
       indent.writeln(
         'const StandardMethodCodec $_golubetsMethodChannelCodec = StandardMethodCodec($_golubetsMessageCodec());',
       );
     }
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+    if (root.containsEventChannel) {
+      indent.newln();
+      indent.writeln(
+        'const StandardMethodCodec $_golubetsMethodCodec = StandardMethodCodec($_golubetsMessageCodec());',
+      );
+    }
+=======
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
     if (usesNativeInterop(generatorOptions)) {
       indent.newln();
       indent.writeln('@internal');
@@ -2177,7 +2194,7 @@ final class ${api.name}Registrar {
 
     indent.write('abstract class ${api.name} ');
     indent.addScoped('{', '}', () {
-      if (isMockHandler) {
+      if (isMockHandler && api.methods.isNotEmpty) {
         indent.writeln(
           'static TestDefaultBinaryMessengerBinding? get _testBinaryMessengerBinding => TestDefaultBinaryMessengerBinding.instance;',
         );
@@ -3093,8 +3110,11 @@ $dartApiName? ${classMemberNamePrefix}getInstance_${api.name}({
       );
       for (final Method method in api.methods) {
         indent.newln();
+        final String returnType = method.isAsynchronous
+            ? 'Future<${addGenericTypes(method.returnType)}>'
+            : addGenericTypes(method.returnType);
         indent.writeln(
-          '${method.isAsynchronous ? 'Future<' : ''}${addGenericTypes(method.returnType)}${method.isAsynchronous ? '>' : ''} ${method.name}(${_getMethodParameterSignature(method.parameters)});',
+          '$returnType ${method.name}(${_getMethodParameterSignature(method.parameters)});',
         );
       }
     });
@@ -3215,22 +3235,34 @@ ${api.name}({
       for (final Method func in api.methods) {
         indent.newln();
 
-        _writeHostMethod(
-          indent,
-          name: func.name,
-          parameters: func.parameters,
-          returnType: func.returnType,
-          documentationComments: func.documentationComments,
-          channelName: makeChannelName(api, func, dartPackageName),
-          addSuffixVariable: true,
-          useJni: generatorOptions.useJni,
-          useFfi: generatorOptions.useFfi,
-        );
+        if (func.isStream) {
+          _writeHostStreamMethod(
+            indent,
+            name: func.name,
+            parameters: func.parameters,
+            returnType: func.returnType,
+            documentationComments: func.documentationComments,
+            channelName: makeChannelName(api, func, dartPackageName),
+          );
+        } else {
+          _writeHostMethod(
+            indent,
+            name: func.name,
+            parameters: func.parameters,
+            returnType: func.returnType,
+            documentationComments: func.documentationComments,
+            channelName: makeChannelName(api, func, dartPackageName),
+            addSuffixVariable: true,
+            useJni: generatorOptions.useJni,
+            useFfi: generatorOptions.useFfi,
+          );
+        }
       }
     });
   }
 
   @override
+<<<<<<< HEAD
   void writeEventChannelApi(
     InternalDartOptions generatorOptions,
     Root root,
@@ -3270,6 +3302,48 @@ ${api.name}({
   }
 
   @override
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+  void writeEventChannelApi(
+    InternalDartOptions generatorOptions,
+    Root root,
+    Indent indent,
+    AstEventChannelApi api, {
+    required String dartPackageName,
+  }) {
+    indent.newln();
+    addDocumentationComments(indent, api.documentationComments, docCommentSpec);
+    for (final Method func in api.methods) {
+      addDocumentationComments(
+        indent,
+        func.documentationComments,
+        docCommentSpec,
+        generatorComments: <String>[
+          'Returns a broadcast [Stream] of events from the `${func.name}` event channel.',
+          '',
+          'Each call to this method creates a new [EventChannel], so it should',
+          'not be called multiple times for the same `instanceName`. To deliver',
+          'events to multiple listeners, call this method once and listen to the',
+          'returned broadcast stream multiple times instead.',
+        ],
+      );
+      indent.format('''
+      Stream<${func.returnType.baseName}> ${func.name}(${_getMethodParameterSignature(func.parameters, addTrailingComma: true)} {String instanceName = ''}) {
+        if (instanceName.isNotEmpty) {
+          instanceName = '.\$instanceName';
+        }
+        final EventChannel ${func.name}Channel =
+            EventChannel('${makeChannelName(api, func, dartPackageName)}\$instanceName', $_golubetsMethodCodec);
+        return ${func.name}Channel.receiveBroadcastStream().map((dynamic event) {
+          return event as ${func.returnType.baseName};
+        });
+      }
+    ''');
+    }
+  }
+
+  @override
+=======
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   void writeInstanceManager(
     InternalDartOptions generatorOptions,
     Root root,
@@ -3653,7 +3727,7 @@ ${api.name}({
       if (api.dartHostTestHandler != null) {
         final mockApi = AstFlutterApi(
           name: api.dartHostTestHandler!,
-          methods: api.methods,
+          methods: api.methods.where((Method m) => !m.isStream).toList(),
           documentationComments: api.documentationComments,
         );
         writeFlutterApi(
@@ -3700,8 +3774,11 @@ ${api.name}({
     Indent indent, {
     required String dartPackageName,
   }) {
-    if (root.containsHostApi || root.containsProxyApi) {
+    if (root.containsHostApi || root.containsProxyApi || root.containsHostStream) {
       _writeExtractReplyValueOrThrow(indent);
+    }
+    if (root.containsHostStream) {
+      _writeChannelStreamHelpers(indent);
     }
     if (root.containsFlutterApi || root.containsProxyApi || generatorOptions.testOut != null) {
       _writeWrapResponse(generatorOptions, root, indent);
@@ -4599,6 +4676,7 @@ if (wrapped == null) {
     });
   }
 
+<<<<<<< HEAD
   /// Emits an inline constructor call that decodes a concrete generic class
   /// instantiation (e.g. `Right<E, List<X>>`) from a raw codec payload.
   void _writeGenericInstantiationDecode(
@@ -4627,6 +4705,242 @@ if (wrapped == null) {
         (int index, _) => _castValue('result[$index]', substitutedFieldTypes[index]),
       );
     });
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+=======
+  void _writeHostStreamMethod(
+    Indent indent, {
+    required String name,
+    required Iterable<Parameter> parameters,
+    required TypeDeclaration returnType,
+    required List<String> documentationComments,
+    required String channelName,
+  }) {
+    addDocumentationComments(indent, documentationComments, docCommentSpec);
+    final String argSignature = _getMethodParameterSignature(parameters);
+    final String returnTypeString = addGenericTypes(returnType);
+    final String? arguments = _getArgumentsForMethodCall(parameters);
+    final listArgs = arguments == null ? 'const <Object?>[]' : '<Object?>[$arguments]';
+    final String eventCast = _castValue('${varNamePrefix}event', returnType);
+    indent.writeScoped('Stream<$returnTypeString> $name($argSignature) {', '}', () {
+      indent.writeln("final ${varNamePrefix}channelName = '$channelName\$$_suffixVarName';");
+      indent.writeScoped('return _golubetsChannelStream<$returnTypeString>(', ');', () {
+        indent.writeln('controlChannelName: ${varNamePrefix}channelName,');
+        indent.writeln('codec: $golubetsChannelCodec,');
+        indent.writeln('binaryMessenger: ${varNamePrefix}binaryMessenger,');
+        indent.writeln('arguments: $listArgs,');
+        indent.writeln('decodeEvent: (Object? ${varNamePrefix}event) => $eventCast,');
+      });
+    });
+  }
+
+  static void _writeChannelStreamHelpers(Indent indent) {
+    indent.newln();
+    indent.format('''
+class _GolubetsStreamSubscriptionHandler {
+  _GolubetsStreamSubscriptionHandler({
+    required this.onData,
+    required this.onError,
+    required this.onDone,
+  });
+
+  final void Function(Object? event) onData;
+  final void Function(String code, String? message, Object? details) onError;
+  final void Function() onDone;
+}
+
+class _GolubetsChannelStreamRouter {
+  _GolubetsChannelStreamRouter(this.channel);
+
+  static const int _dataFrameKind = $streamDataFrameKind;
+  static const int _errorFrameKind = $streamErrorFrameKind;
+  static const int _doneFrameKind = $streamDoneFrameKind;
+
+  static int _nextSubscriptionId = 0;
+  static final Map<(BinaryMessenger, String), _GolubetsChannelStreamRouter> _routers =
+      <(BinaryMessenger, String), _GolubetsChannelStreamRouter>{};
+
+  final BasicMessageChannel<Object?> channel;
+  final Map<int, _GolubetsStreamSubscriptionHandler> _subscriptions =
+      <int, _GolubetsStreamSubscriptionHandler>{};
+
+  static int register({
+    required String eventsChannelName,
+    required MessageCodec<Object?> codec,
+    required BinaryMessenger binaryMessenger,
+    required _GolubetsStreamSubscriptionHandler handler,
+  }) {
+    final (BinaryMessenger, String) key = (binaryMessenger, eventsChannelName);
+    final _GolubetsChannelStreamRouter router = _routers.putIfAbsent(key, () {
+      final _GolubetsChannelStreamRouter created = _GolubetsChannelStreamRouter(
+        BasicMessageChannel<Object?>(
+          eventsChannelName,
+          codec,
+          binaryMessenger: binaryMessenger,
+        ),
+      );
+      created._attach(key);
+      return created;
+    });
+    final int subscriptionId = _nextSubscriptionId++;
+    router._subscriptions[subscriptionId] = handler;
+    return subscriptionId;
+  }
+
+  static bool unregister({
+    required String eventsChannelName,
+    required BinaryMessenger binaryMessenger,
+    required int subscriptionId,
+  }) {
+    final (BinaryMessenger, String) key = (binaryMessenger, eventsChannelName);
+    final _GolubetsChannelStreamRouter? router = _routers[key];
+    return router?._removeSubscription(key, subscriptionId) != null;
+  }
+
+  _GolubetsStreamSubscriptionHandler? _removeSubscription(
+    (BinaryMessenger, String) key,
+    int subscriptionId,
+  ) {
+    final _GolubetsStreamSubscriptionHandler? handler = _subscriptions.remove(subscriptionId);
+    if (_subscriptions.isEmpty) {
+      _routers.remove(key);
+      channel.setMessageHandler(null);
+    }
+    return handler;
+  }
+
+  void _attach((BinaryMessenger, String) key) {
+    channel.setMessageHandler((Object? message) async {
+      final List<Object?> frame = message! as List<Object?>;
+      final int subscriptionId = frame[0]! as int;
+      final int kind = frame[1]! as int;
+      switch (kind) {
+        case _dataFrameKind:
+          final _GolubetsStreamSubscriptionHandler? handler = _subscriptions[subscriptionId];
+          handler?.onData(frame[2]);
+        case _errorFrameKind:
+          final _GolubetsStreamSubscriptionHandler? handler = _removeSubscription(
+            key,
+            subscriptionId,
+          );
+          handler?.onError(
+            frame[2]! as String,
+            frame[3] as String?,
+            frame[4],
+          );
+        case _doneFrameKind:
+          final _GolubetsStreamSubscriptionHandler? handler = _removeSubscription(
+            key,
+            subscriptionId,
+          );
+          handler?.onDone();
+      }
+      return null;
+    });
+  }
+}
+
+Stream<T> _golubetsChannelStream<T>({
+  required String controlChannelName,
+  required MessageCodec<Object?> codec,
+  required BinaryMessenger? binaryMessenger,
+  required List<Object?> arguments,
+  required T Function(Object? event) decodeEvent,
+}) {
+  final String eventsChannelName = '\$controlChannelName.events';
+  final BasicMessageChannel<Object?> controlChannel = BasicMessageChannel<Object?>(
+    controlChannelName,
+    codec,
+    binaryMessenger: binaryMessenger,
+  );
+  late final StreamController<T> controller;
+  int? subscriptionId;
+  bool terminatedFromHost = false;
+  controller = StreamController<T>(
+    onListen: () async {
+      int? id;
+      try {
+        final int registeredId = _GolubetsChannelStreamRouter.register(
+          eventsChannelName: eventsChannelName,
+          codec: codec,
+          binaryMessenger: controlChannel.binaryMessenger,
+          handler: _GolubetsStreamSubscriptionHandler(
+            onData: (Object? event) {
+              if (controller.isClosed) {
+                return;
+              }
+              try {
+                controller.add(decodeEvent(event));
+              } catch (e, st) {
+                controller.addError(e, st);
+              }
+            },
+            onError: (String code, String? message, Object? details) {
+              terminatedFromHost = true;
+              if (!controller.isClosed) {
+                controller.addError(
+                  PlatformException(code: code, message: message, details: details),
+                );
+                unawaited(controller.close());
+              }
+            },
+            onDone: () {
+              terminatedFromHost = true;
+              if (!controller.isClosed) {
+                unawaited(controller.close());
+              }
+            },
+          ),
+        );
+        id = registeredId;
+        subscriptionId = registeredId;
+        final List<Object?>? replyList =
+            await controlChannel.send(<Object?>['listen', registeredId, ...arguments])
+                as List<Object?>?;
+        _extractReplyValueOrThrow(
+          replyList,
+          controlChannelName,
+          isNullValid: true,
+        );
+      } catch (e, st) {
+        final bool wasActive = id == null ||
+            _GolubetsChannelStreamRouter.unregister(
+              eventsChannelName: eventsChannelName,
+              binaryMessenger: controlChannel.binaryMessenger,
+              subscriptionId: id,
+            );
+        if (wasActive && !controller.isClosed) {
+          terminatedFromHost = true;
+          controller.addError(e, st);
+          unawaited(controller.close());
+        }
+      }
+    },
+    onCancel: () async {
+      final int? id = subscriptionId;
+      subscriptionId = null;
+      if (id == null || terminatedFromHost) {
+        return;
+      }
+      _GolubetsChannelStreamRouter.unregister(
+        eventsChannelName: eventsChannelName,
+        binaryMessenger: controlChannel.binaryMessenger,
+        subscriptionId: id,
+      );
+      final List<Object?>? replyList =
+          await controlChannel.send(<Object?>['cancel', id]) as List<Object?>?;
+      if (replyList != null && replyList.length > 1) {
+        throw PlatformException(
+          code: replyList[0]! as String,
+          message: replyList[1] as String?,
+          details: replyList[2],
+        );
+      }
+    },
+  );
+  return controller.stream;
+}
+''');
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   }
 
   void _writeHostMethod(

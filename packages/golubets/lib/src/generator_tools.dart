@@ -18,7 +18,13 @@ import 'generator.dart';
 /// The current version of golubets.
 ///
 /// This must match the version in pubspec.yaml.
+<<<<<<< HEAD
 const String golubetsVersion = '3.0.0';
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+const String golubetsVersion = '30.0.4';
+=======
+const String golubetsVersion = '31.0.0';
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 
 /// Default plugin package name.
 const String defaultPluginPackageName = 'dev.bayori.golubets';
@@ -26,6 +32,15 @@ const String defaultPluginPackageName = 'dev.bayori.golubets';
 /// The default instance name string for native interop generated APIs.
 const String defaultNativeInteropInstanceName =
     'GolubetsDefaultClassName32uh4ui3lh445uh4h3l2l455g4y34u';
+
+/// Wire-format frame kind tag for a data event on a multiplexed `@HostApi` stream.
+const int streamDataFrameKind = 0;
+
+/// Wire-format frame kind tag for a terminal error on a multiplexed `@HostApi` stream.
+const int streamErrorFrameKind = 1;
+
+/// Wire-format frame kind tag for end-of-stream on a multiplexed `@HostApi` stream.
+const int streamDoneFrameKind = 2;
 
 /// How native interop (`KotlinOptions.useJni` and `SwiftOptions.useFfi`) moves
 /// values between Dart and the host platform.

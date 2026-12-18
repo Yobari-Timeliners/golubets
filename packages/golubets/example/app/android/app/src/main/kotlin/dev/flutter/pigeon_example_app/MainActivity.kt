@@ -4,7 +4,12 @@
 
 package dev.flutter.pigeon_example_app
 
+<<<<<<< HEAD
 import EmptyEvent
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+=======
+import EventStreamHostApi
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 import ExampleHostApi
 import FlutterError
 import GolubetsEventSink
@@ -12,16 +17,20 @@ import IntEvent
 import MessageData
 import MessageFlutterApi
 import PlatformEvent
-import StreamEventsStreamHandler
 import StringEvent
-import android.os.Handler
-import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+<<<<<<< HEAD
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+=======
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 
 // #docregion kotlin-class
 private class PigeonApiImplementation : ExampleHostApi {
@@ -77,6 +86,7 @@ private class PigeonFlutterApi(binding: FlutterPlugin.FlutterPluginBinding) {
 // #enddocregion kotlin-class-flutter
 
 // #docregion kotlin-class-event
+<<<<<<< HEAD
 class EventListener : StreamEventsStreamHandler() {
   private var eventSink: GolubetsEventSink<PlatformEvent>? = null
 
@@ -99,10 +109,42 @@ class EventListener : StreamEventsStreamHandler() {
   fun onEventsDone() {
     eventSink?.endOfStream()
     eventSink = null
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+class EventListener : StreamEventsStreamHandler() {
+  private var eventSink: PigeonEventSink<PlatformEvent>? = null
+
+  override fun onListen(p0: Any?, sink: PigeonEventSink<PlatformEvent>) {
+    eventSink = sink
+  }
+
+  fun onIntEvent(event: Long) {
+    eventSink?.success(IntEvent(data = event))
+  }
+
+  fun onStringEvent(event: String) {
+    eventSink?.success(StringEvent(data = event))
+  }
+
+  fun onEventsDone() {
+    eventSink?.endOfStream()
+    eventSink = null
+=======
+private class EventStreamImplementation : EventStreamHostApi {
+  override fun streamEvents(): Flow<PlatformEvent> = flow {
+    for (count in 0L until 100L) {
+      if (count % 2L == 0L) {
+        emit(IntEvent(data = count))
+      } else {
+        emit(StringEvent(data = count.toString()))
+      }
+      delay(1000)
+    }
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
   }
 }
 // #enddocregion kotlin-class-event
 
+<<<<<<< HEAD
 fun sendEvents(eventListener: EventListener) {
   val handler = Handler(Looper.getMainLooper())
   var count: Int = 0
@@ -135,6 +177,36 @@ fun sendEvents(eventListener: EventListener) {
   handler.post(r)
 }
 
+||||||| 41d0666afa31ce709716c996a7943c8c143f9041
+fun sendEvents(eventListener: EventListener) {
+  val handler = Handler(Looper.getMainLooper())
+  var count: Int = 0
+  val r: Runnable =
+      object : Runnable {
+        override fun run() {
+          if (count >= 100) {
+            handler.post { eventListener.onEventsDone() }
+          } else {
+            if (count % 2 == 0) {
+              handler.post {
+                eventListener.onIntEvent(count.toLong())
+                count++
+              }
+            } else {
+              handler.post {
+                eventListener.onStringEvent(count.toString())
+                count++
+              }
+            }
+            handler.postDelayed(this, 1000)
+          }
+        }
+      }
+  handler.post(r)
+}
+
+=======
+>>>>>>> 17659a96b36210a7b45c4c4d31f5b1fae7b5dfad
 class MainActivity : FlutterActivity() {
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
@@ -145,9 +217,8 @@ class MainActivity : FlutterActivity() {
         api,
         coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()))
     // #docregion kotlin-init-event
-    val eventListener = EventListener()
-    StreamEventsStreamHandler.register(flutterEngine.dartExecutor.binaryMessenger, eventListener)
+    EventStreamHostApi.setUp(
+        flutterEngine.dartExecutor.binaryMessenger, EventStreamImplementation())
     // #enddocregion kotlin-init-event
-    sendEvents(eventListener)
   }
 }
