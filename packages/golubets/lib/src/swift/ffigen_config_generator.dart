@@ -143,6 +143,9 @@ import 'package:swiftgen/swiftgen.dart';
         indent.writeln("'${prefix}GolubetsInternalNull',");
         indent.writeln("'${prefix}GolubetsTypedData',");
         indent.writeln("'${prefix}NumberWrapper',");
+        if (root.containsHostStream) {
+          indent.writeln("'${prefix}GolubetsStreamCancelHandle',");
+        }
         if (hasAsyncFlutterApi) {
           indent.writeln("'NSURLCredential',");
         }

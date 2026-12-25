@@ -6,9 +6,9 @@ import 'package:collection/collection.dart' show ListEquality;
 import 'package:meta/meta.dart';
 
 import 'generator_tools.dart';
-import 'kotlin/kotlin_generator.dart' show KotlinEventChannelOptions, KotlinProxyApiOptions;
+import 'kotlin/kotlin_generator.dart' show KotlinProxyApiOptions;
 import 'pigeon_lib.dart';
-import 'swift/swift_generator.dart' show SwiftEventChannelOptions, SwiftProxyApiOptions;
+import 'swift/swift_generator.dart' show SwiftProxyApiOptions;
 
 typedef _ListEquals = bool Function(List<Object?>, List<Object?>);
 
@@ -91,6 +91,15 @@ class Method extends Node {
     required this.parameters,
     required this.location,
     this.isRequired = true,
+<<<<<<< HEAD
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089
+    this.isAsynchronous = false,
+    this.isAsynchronousCallback = false,
+=======
+    this.isAsynchronous = false,
+    this.isAsynchronousCallback = false,
+    this.isStream = false,
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b
     this.isStatic = false,
     this.offset,
     this.objcSelector = '',
@@ -109,6 +118,25 @@ class Method extends Node {
   /// The parameters passed into the [Method].
   List<Parameter> parameters;
 
+<<<<<<< HEAD
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089
+  /// Whether the receiver of this method is expected to return synchronously or not.
+  bool isAsynchronous;
+
+  /// Whether this asynchronous method uses callback-based completions instead of native async/await or suspend functions.
+  bool isAsynchronousCallback;
+
+=======
+  /// Whether the receiver of this method is expected to return synchronously or not.
+  bool isAsynchronous;
+
+  /// Whether this asynchronous method uses callback-based completions instead of native async/await or suspend functions.
+  bool isAsynchronousCallback;
+
+  /// Whether this method returns a `Stream<T>` of events rather than a single value.
+  bool isStream;
+
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b
   /// The offset in the source file where the field appears.
   int? offset;
 
@@ -151,9 +179,16 @@ class Method extends Node {
 
   @override
   String toString() {
+    final isStreamStr = isStream ? ' isStream:true' : '';
     final objcSelectorStr = objcSelector.isEmpty ? '' : ' objcSelector:$objcSelector';
     final swiftFunctionStr = swiftFunction.isEmpty ? '' : ' swiftFunction:$swiftFunction';
+<<<<<<< HEAD
     return '(Method name:$name returnType:$returnType parameters:$parameters asynchronousType:$asynchronousType$objcSelectorStr$swiftFunctionStr documentationComments:$documentationComments)';
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089
+    return '(Method name:$name returnType:$returnType parameters:$parameters isAsynchronous:$isAsynchronous$objcSelectorStr$swiftFunctionStr documentationComments:$documentationComments)';
+=======
+    return '(Method name:$name returnType:$returnType parameters:$parameters isAsynchronous:$isAsynchronous$isStreamStr$objcSelectorStr$swiftFunctionStr documentationComments:$documentationComments)';
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b
   }
 }
 
@@ -393,29 +428,6 @@ class AstProxyApi extends Api {
     return '(ProxyApi name:$name methods:$methods field:$fields '
         'documentationComments:$documentationComments '
         'superClassName:$superClass interfacesNames:$interfaces)';
-  }
-}
-
-/// Represents a collection of [Method]s that are wrappers for Event
-class AstEventChannelApi extends Api {
-  /// Parametric constructor for [AstEventChannelApi].
-  AstEventChannelApi({
-    required super.name,
-    required super.methods,
-    this.kotlinOptions,
-    this.swiftOptions,
-    super.documentationComments = const <String>[],
-  });
-
-  /// Options for Kotlin generated code for Event Channels.
-  final KotlinEventChannelOptions? kotlinOptions;
-
-  /// Options for Swift generated code for Event Channels.
-  final SwiftEventChannelOptions? swiftOptions;
-
-  @override
-  String toString() {
-    return '(EventChannelApi name:$name methods:$methods documentationComments:$documentationComments)';
   }
 }
 
@@ -946,9 +958,14 @@ class Root extends Node {
     this.containsHostApi = false,
     this.containsFlutterApi = false,
     this.containsProxyApi = false,
+<<<<<<< HEAD
     this.containsEventChannel = false,
     this.genericTypeNames = const <String>{},
     this.genericUsage = const <String, Set<TypeArgumentCombination>>{},
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089
+    this.containsEventChannel = false,
+=======
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b
   });
 
   /// Factory function for generating an empty root, usually used when early errors are encountered.
@@ -994,8 +1011,10 @@ class Root extends Node {
   /// Whether the root has any Proxy API definitions.
   bool containsProxyApi;
 
-  /// Whether the root has any event channel definitions.
-  bool containsEventChannel;
+  /// Whether any `@HostApi` in the root declares a `Stream<T>` method.
+  bool get containsHostStream => apis.whereType<AstHostApi>().any(
+    (AstHostApi api) => api.methods.any((Method m) => m.isStream),
+  );
 
   /// All of the custom type names contained in the AST.
   Set<String> genericTypeNames;

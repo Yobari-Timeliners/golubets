@@ -2122,12 +2122,12 @@ abstract class MyClass {
     });
   });
 
-  group('event channel validation', () {
-    test('methods cannot contain parameters', () {
+  group('removed EventChannelApi validation', () {
+    test('reports actionable error when @EventChannelApi is used', () {
       const code = '''
 @EventChannelApi()
 abstract class EventChannelApi {
-  int streamInts(int event);
+  int streamInts();
 }
 ''';
       final ParseResults parseResult = parseSource(code);
@@ -2135,7 +2135,7 @@ abstract class EventChannelApi {
       expect(
         parseResult.errors.single.message,
         contains(
-          'event channel methods must not be contain parameters, in method "streamInts" in API: "EventChannelApi"',
+          '@EventChannelApi has been removed (in API "EventChannelApi"). Declare Stream<T> return types on @HostApi() methods instead.',
         ),
       );
     });
@@ -2150,7 +2150,7 @@ class ChildClass extends DataClass {
   int input;
 }
 
-@EventChannelApi()
+@HostApi()
 abstract class events {
   void aMethod(ChildClass param);
 }
@@ -2174,7 +2174,7 @@ class ChildClass extends DataClass {
   int input;
 }
 
-@EventChannelApi()
+@HostApi()
 abstract class events {
   void aMethod(ChildClass param);
 }
@@ -3098,23 +3098,35 @@ dev_dependencies:
     }
 
     const unsupportedFeaturesSource = '''
-@EventChannelApi()
+@HostApi()
 abstract class Events {
-  int numbers();
+  Stream<int> numbers();
 }
 ''';
 
-    test('Swift FFI rejects event channels', () {
+    test('Swift FFI allows Stream return types', () {
       final List<Error> errors = validate(const SwiftGeneratorAdapter(), unsupportedFeaturesSource);
-      expect(
-        errors.map((Error e) => e.message),
-        containsAll(<Matcher>[
-          contains('Swift FFI does not support event channels yet (in API "Events")'),
-        ]),
-      );
+      expect(errors, isEmpty);
     });
 
-    test('Swift without FFI allows event channels', () {
+    test(
+      'Swift FFI rejects streaming parameters named golubetsOnData/golubetsOnError/golubetsOnDone',
+      () {
+        final List<Error> errors = validate(const SwiftGeneratorAdapter(), '''
+@HostApi()
+abstract class Api {
+  Stream<int> watch(String golubetsOnData, String golubetsOnError, String golubetsOnDone);
+}
+''');
+        expect(errors.map((Error e) => e.message), <Matcher>[
+          contains('Parameter "golubetsOnData" in streaming method "watch"'),
+          contains('Parameter "golubetsOnError" in streaming method "watch"'),
+          contains('Parameter "golubetsOnDone" in streaming method "watch"'),
+        ]);
+      },
+    );
+
+    test('Swift without FFI allows Stream return types', () {
       final List<Error> errors = validate(
         const SwiftGeneratorAdapter(),
         unsupportedFeaturesSource,
@@ -3179,20 +3191,75 @@ abstract class Api {
       expect(errors[0].message, contains('Swift FFI requires `includeErrorClass: true`'));
     });
 
-    test('Kotlin JNI rejects event channels', () {
+    test('Kotlin JNI allows Stream return types', () {
       final List<Error> errors = validate(
         const KotlinGeneratorAdapter(),
         unsupportedFeaturesSource,
       );
-      expect(
-        errors.map((Error e) => e.message),
-        containsAll(<Matcher>[
-          contains('Kotlin JNI does not support event channels yet (in API "Events")'),
-        ]),
-      );
+      expect(errors, isEmpty);
     });
 
-    test('Kotlin without JNI allows event channels', () {
+    test('Kotlin JNI rejects streaming parameters named golubetsCallback', () {
+      final List<Error> errors = validate(const KotlinGeneratorAdapter(), '''
+@HostApi()
+abstract class Api {
+  Stream<int> watch(String golubetsCallback);
+}
+''');
+      expect(errors, hasLength(1));
+      expect(errors[0].message, contains('Parameter "golubetsCallback" in streaming method "watch"'));
+    });
+
+    test('Kotlin JNI allows zero-arg get* Stream<T> alongside matching method name', () {
+      final Directory tempDir = Directory.systemTemp.createTempSync('golubets_stream_collision_');
+      try {
+        File('${tempDir.path}/pubspec.yaml').writeAsStringSync('''
+name: my_package
+dependencies:
+  jni: ^1.0.0
+dev_dependencies:
+  jnigen: ^1.0.0
+''');
+        final root = Root(
+          apis: <Api>[
+            AstHostApi(
+              name: 'Api',
+              methods: <Method>[
+                Method(
+                  name: 'getEvents',
+                  returnType: const TypeDeclaration(baseName: 'int', isNullable: false),
+                  parameters: <Parameter>[],
+                  location: ApiLocation.host,
+                  isStream: true,
+                ),
+                Method(
+                  name: 'events',
+                  returnType: const TypeDeclaration(baseName: 'int', isNullable: false),
+                  parameters: <Parameter>[],
+                  location: ApiLocation.host,
+                ),
+              ],
+            ),
+          ],
+          classes: <Class>[],
+          enums: <Enum>[],
+        );
+        final InternalGolubetsOptions options = InternalGolubetsOptions.fromGolubetsOptions(
+          GolubetsOptions(
+            dartOut: '${tempDir.path}/lib/messages.g.dart',
+            kotlinOut: '${tempDir.path}/android/Messages.g.kt',
+            kotlinOptions: const KotlinOptions(useJni: true),
+            dartPackageName: 'my_package',
+          ),
+        );
+        expect(const JnigenConfigGeneratorAdapter().validate(options, root), isEmpty);
+        expect(const KotlinGeneratorAdapter().validate(options, root), isEmpty);
+      } finally {
+        tempDir.deleteSync(recursive: true);
+      }
+    });
+
+    test('Kotlin without JNI allows Stream return types', () {
       final List<Error> errors = validate(
         const KotlinGeneratorAdapter(),
         unsupportedFeaturesSource,
@@ -3660,6 +3727,178 @@ abstract class MyFlutterApi {
     },
   );
 
+  group('HostApi Stream<T> parsing and validation', () {
+    test('parses valid Stream<T> and @asyncCallback Stream<T> methods on @HostApi', () {
+      const code = '''
+class SensorReading {
+  SensorReading(this.value);
+  double value;
+}
+
+@HostApi()
+abstract class SensorApi {
+  Stream<SensorReading> readings({int intervalMs = 16});
+
+  @asyncCallback
+  Stream<List<int?>> rawBatches(String sensorId);
+}
+''';
+      final ParseResults parseResult = parseSource(code);
+      expect(parseResult.errors, isEmpty);
+      final api = parseResult.root.apis.single as AstHostApi;
+      expect(api.methods, hasLength(2));
+
+      final Method readings = api.methods[0];
+      expect(readings.name, 'readings');
+      expect(readings.isStream, isTrue);
+      expect(readings.isAsynchronous, isFalse);
+      expect(readings.isAsynchronousCallback, isFalse);
+      expect(readings.returnType.baseName, 'SensorReading');
+      expect(readings.returnType.isClass, isTrue);
+      expect(readings.parameters.single.name, 'intervalMs');
+
+      final Method rawBatches = api.methods[1];
+      expect(rawBatches.name, 'rawBatches');
+      expect(rawBatches.isStream, isTrue);
+      expect(rawBatches.isAsynchronous, isFalse);
+      expect(rawBatches.isAsynchronousCallback, isTrue);
+      expect(rawBatches.returnType.baseName, 'List');
+      expect(parseResult.root.containsHostStream, isTrue);
+      expect(parseResult.root.lists, contains('List<int?>'));
+    });
+
+    test('rejects invalid Stream declarations and placements', () {
+      for (final (String source, String expectedMessage) in <(String, String)>[
+        (
+          '@HostApi()\nabstract class Api {\n  Stream watch();\n}',
+          'Stream return types must specify a single type argument',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  Stream<void> watch();\n}',
+          'Stream<void> is not supported',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  Stream<int>? watch();\n}',
+          'Stream return types must not be nullable',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  @async\n  Stream<int> watch();\n}',
+          'Stream methods are already asynchronous; remove @async',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  @async\n  @asyncCallback\n  Stream<int> watch();\n}',
+          'Stream methods are already asynchronous; remove @async',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  @TaskQueue(type: TaskQueueType.serialBackgroundThread)\n  Stream<int> watch();\n}',
+          '@TaskQueue is not supported on Stream methods',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  @asyncCallback\n  Stream<int> watch(String sink);\n}',
+          'Parameter "sink" in @asyncCallback stream method "watch"',
+        ),
+        (
+          '@HostApi()\nabstract class Api {\n  void push(Stream<int> values);\n}',
+          'Stream is only supported as a HostApi method return type.',
+        ),
+        ('class Box {\n  Stream<int>? values;\n}', 'Unsupported datatype:"Stream" in class "Box".'),
+        (
+          '@FlutterApi()\nabstract class Api {\n  Stream<int> watch();\n}',
+          'Stream return types are not supported in @FlutterApi yet',
+        ),
+        (
+          '@ProxyApi()\nabstract class Api {\n  Stream<int> watch();\n}',
+          'Stream return types are not supported in @ProxyApi',
+        ),
+      ]) {
+        final ParseResults parseResult = parseSource(source);
+        expect(
+          parseResult.errors.map((Error e) => e.message),
+          anyElement(contains(expectedMessage)),
+          reason: 'Expected error "$expectedMessage" for:\n$source',
+        );
+      }
+    });
+
+    test('unsupported language generators reject Stream<T> methods', () {
+      final ParseResults parseResult = parseSource('''
+@HostApi()
+abstract class Api {
+  Stream<int> watch();
+}
+''');
+      expect(parseResult.errors, isEmpty);
+      final Root root = parseResult.root;
+
+      const options = GolubetsOptions(
+        javaOut: 'Foo.java',
+        objcHeaderOut: 'Foo.h',
+        cppHeaderOut: 'Foo.h',
+        gobjectHeaderOut: 'Foo.h',
+      );
+      final InternalGolubetsOptions internalOptions = InternalGolubetsOptions.fromGolubetsOptions(
+        options,
+      );
+
+      expect(
+        const JavaGeneratorAdapter().validate(internalOptions, root).single.message,
+        contains('Java does not support Stream return types'),
+      );
+      expect(
+        const ObjcGeneratorAdapter().validate(internalOptions, root).single.message,
+        contains('Objective-C does not support Stream return types'),
+      );
+      expect(
+        const CppGeneratorAdapter().validate(internalOptions, root).single.message,
+        contains('C++ does not support Stream return types'),
+      );
+      expect(
+        const GObjectGeneratorAdapter().validate(internalOptions, root).single.message,
+        contains('GObject does not support Stream return types'),
+      );
+
+      final InternalGolubetsOptions dartJniOptions = InternalGolubetsOptions.fromGolubetsOptions(
+        const GolubetsOptions(dartOut: 'lib/foo.g.dart', kotlinOptions: KotlinOptions(useJni: true)),
+      );
+      expect(const DartGeneratorAdapter().validate(dartJniOptions, root), isEmpty);
+
+      final InternalGolubetsOptions dartFfiOptions = InternalGolubetsOptions.fromGolubetsOptions(
+        const GolubetsOptions(dartOut: 'lib/foo.g.dart', swiftOptions: SwiftOptions(useFfi: true)),
+      );
+      expect(const DartGeneratorAdapter().validate(dartFfiOptions, root), isEmpty);
+    });
+
+    test('parses multiple @HostApi classes with colliding Stream method names', () {
+      const code = '''
+@HostApi()
+abstract class FirstStreamApi {
+  Stream<int> watch();
+  @asyncCallback
+  Stream<String> events(String filter);
+}
+
+@HostApi()
+abstract class SecondStreamApi {
+  Stream<String> watch();
+  @asyncCallback
+  Stream<int> events(int limit);
+}
+''';
+      final ParseResults results = parseSource(code);
+      expect(results.errors, isEmpty);
+      expect(results.root.apis.length, 2);
+      expect(results.root.containsHostStream, isTrue);
+      final first = results.root.apis[0] as AstHostApi;
+      final second = results.root.apis[1] as AstHostApi;
+      expect(first.name, 'FirstStreamApi');
+      expect(second.name, 'SecondStreamApi');
+      expect(first.methods.map((Method m) => m.name), <String>['watch', 'events']);
+      expect(second.methods.map((Method m) => m.name), <String>['watch', 'events']);
+      expect(first.methods.every((Method m) => m.isStream), isTrue);
+      expect(second.methods.every((Method m) => m.isStream), isTrue);
+    });
+  });
+
   group('JNIgen execution and error reporting', () {
     test('JnigenConfigGenerator does not emit a Java pre-skip guard or logging imports', () {
       final root = Root(apis: <Api>[], classes: <Class>[], enums: <Enum>[]);
@@ -3896,6 +4135,144 @@ abstract class Api {
         } finally {
           tempDir.deleteSync(recursive: true);
         }
+      },
+    );
+
+    test(
+      'InternalGolubetsOptions resolves jniFileSpecificClassNameComponent from Kotlin options',
+      () {
+        final InternalGolubetsOptions explicit = InternalGolubetsOptions.fromGolubetsOptions(
+          const GolubetsOptions(
+            dartOut: 'lib/messages.g.dart',
+            kotlinOut: 'android/KotlinFile.g.kt',
+            swiftOut: 'ios/SwiftFile.g.swift',
+            kotlinOptions: KotlinOptions(
+              useJni: true,
+              fileSpecificClassNameComponent: 'CustomKotlinPrefix',
+            ),
+            swiftOptions: SwiftOptions(
+              useFfi: true,
+              fileSpecificClassNameComponent: 'CustomSwiftPrefix',
+            ),
+          ),
+        );
+        expect(explicit.dartOptions?.jniFileSpecificClassNameComponent, 'CustomKotlinPrefix');
+        expect(explicit.dartOptions?.fileSpecificClassNameComponent, 'CustomSwiftPrefix');
+
+        final InternalGolubetsOptions derived = InternalGolubetsOptions.fromGolubetsOptions(
+          const GolubetsOptions(
+            dartOut: 'lib/messages.g.dart',
+            kotlinOut: 'android/AndroidMessages.g.kt',
+            swiftOut: 'ios/DarwinMessages.g.swift',
+            kotlinOptions: KotlinOptions(useJni: true),
+            swiftOptions: SwiftOptions(useFfi: true),
+          ),
+        );
+        expect(derived.dartOptions?.jniFileSpecificClassNameComponent, 'AndroidMessages');
+        expect(derived.dartOptions?.fileSpecificClassNameComponent, 'DarwinMessages');
+
+        final InternalGolubetsOptions disabled = InternalGolubetsOptions.fromGolubetsOptions(
+          const GolubetsOptions(
+            dartOut: 'lib/messages.g.dart',
+            kotlinOut: 'android/AndroidMessages.g.kt',
+            kotlinOptions: KotlinOptions(),
+          ),
+        );
+        expect(disabled.dartOptions?.jniFileSpecificClassNameComponent, isNull);
+      },
+    );
+
+    test(
+      'JnigenConfigGenerator and FfigenConfigGenerator include stream classes iff root has host streams',
+      () {
+        final streamRoot = Root(
+          apis: <Api>[
+            AstHostApi(
+              name: 'StreamApi',
+              methods: <Method>[
+                Method(
+                  name: 'numbers',
+                  location: ApiLocation.host,
+                  parameters: <Parameter>[],
+                  returnType: const TypeDeclaration(baseName: 'int', isNullable: false),
+                  isStream: true,
+                ),
+              ],
+            ),
+          ],
+          classes: <Class>[],
+          enums: <Enum>[],
+        );
+        final plainRoot = Root(
+          apis: <Api>[
+            AstHostApi(
+              name: 'PlainApi',
+              methods: <Method>[
+                Method(
+                  name: 'ping',
+                  location: ApiLocation.host,
+                  parameters: <Parameter>[],
+                  returnType: const TypeDeclaration(baseName: 'int', isNullable: false),
+                ),
+              ],
+            ),
+          ],
+          classes: <Class>[],
+          enums: <Enum>[],
+        );
+
+        final InternalGolubetsOptions options = InternalGolubetsOptions.fromGolubetsOptions(
+          const GolubetsOptions(
+            dartOut: 'lib/streams.g.dart',
+            kotlinOut: 'android/Streams.g.kt',
+            swiftOut: 'ios/Streams.g.swift',
+            kotlinOptions: KotlinOptions(package: 'com.example', useJni: true),
+            swiftOptions: SwiftOptions(useFfi: true),
+          ),
+        );
+
+        final jniStreamSink = StringBuffer();
+        const JnigenConfigGeneratorAdapter().generate(
+          jniStreamSink,
+          options,
+          streamRoot,
+          FileType.na,
+        );
+        final jniStreamConfig = jniStreamSink.toString();
+        expect(jniStreamConfig, contains('com.example.StreamsGolubetsIntStreamCallback'));
+        expect(jniStreamConfig, isNot(contains('com.example.StreamsGolubetsStreamCallback')));
+        expect(jniStreamConfig, contains('com.example.StreamsGolubetsStreamCancelHandle'));
+
+        final jniPlainSink = StringBuffer();
+        const JnigenConfigGeneratorAdapter().generate(
+          jniPlainSink,
+          options,
+          plainRoot,
+          FileType.na,
+        );
+        final jniPlainConfig = jniPlainSink.toString();
+        expect(jniPlainConfig, isNot(contains('GolubetsStreamCallback')));
+        expect(jniPlainConfig, isNot(contains('GolubetsStreamCancelHandle')));
+
+        final ffiStreamSink = StringBuffer();
+        const FfigenConfigGeneratorAdapter().generate(
+          ffiStreamSink,
+          options,
+          streamRoot,
+          FileType.na,
+        );
+        final ffiStreamConfig = ffiStreamSink.toString();
+        expect(ffiStreamConfig, contains('StreamsGolubetsStreamCancelHandle'));
+
+        final ffiPlainSink = StringBuffer();
+        const FfigenConfigGeneratorAdapter().generate(
+          ffiPlainSink,
+          options,
+          plainRoot,
+          FileType.na,
+        );
+        final ffiPlainConfig = ffiPlainSink.toString();
+        expect(ffiPlainConfig, isNot(contains('GolubetsStreamCancelHandle')));
       },
     );
   });
