@@ -1,4 +1,15 @@
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
 # Skill: Migrating Flutter Plugins to Golubets Native Interop (FFI & JNI)
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+# Skill: Migrating Flutter Plugins to Pigeon Native Interop (FFI & JNI)
+=======
+---
+name: pigeon-native-interop-migration
+description: Migrates a Flutter plugin from channel-based Pigeon code to direct Native Interop (useFfi for Swift, useJni for Kotlin)
+---
+
+# Skill: Migrating Flutter Plugins to Pigeon Native Interop (FFI & JNI)
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 
 ## Overview
 This skill guides AI agents and developers through migrating an existing Flutter plugin package (containing Swift for iOS/macOS and/or Kotlin for Android) from platform-channel-based Golubets code to direct **Native Interop** (`useFfi: true` for Swift, `useJni: true` for Kotlin).
@@ -35,7 +46,13 @@ flutter pub add 'dev:jnigen:^1.0.0'
 
 ## 2. Configure `@ConfigureGolubets` Options
 
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
 In your Golubets Dart definition file (`pigeons/<messages_file>.dart`), update `@ConfigureGolubets` to enable native interop for Swift and Kotlin. 
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+In your Pigeon Dart definition file (`pigeons/<messages_file>.dart`), update `@ConfigurePigeon` to enable native interop for Swift and Kotlin. 
+=======
+In your Pigeon Dart definition file (`pigeons/<messages_file>.dart`), update `@ConfigurePigeon` to enable native interop for Swift and Kotlin.
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 
 > [!NOTE]
 > Keep your package's existing file paths and options (`input`, `dartOut`, `swiftOut`, `kotlinOut`, `package`, `fileSpecificClassNameComponent`, `copyrightHeader`) unchanged. You only need to enable `useFfi: true`, `useJni: true`, and configure `appDirectory`.
@@ -69,8 +86,16 @@ In your Golubets Dart definition file (`pigeons/<messages_file>.dart`), update `
 
 > [!WARNING]
 > **Unsupported Features & Threading**: Native Interop calls execute directly on the calling isolate's OS thread (the main UI thread when called from the root isolate, unless the application developer has opted out of thread merging, which [is still possible on macOS](https://github.com/flutter/flutter/issues/181874)).
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
 > - **`@EventChannelApi` and `@ProxyApi` are unsupported**: Move any `@EventChannelApi` or `@ProxyApi` definitions into a separate Golubets file without `useFfi` / `useJni`. Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file if multiple Swift FFI files share a module).
 > - **`@TaskQueue` is unsupported**: Because calls do not use Flutter Engine message queues, `@TaskQueue` annotations must be removed from the Golubets file.
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+> - **`@EventChannelApi` and `@ProxyApi` are unsupported**: Move any `@EventChannelApi` or `@ProxyApi` definitions into a separate Pigeon file without `useFfi` / `useJni`. Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file if multiple Swift FFI files share a module).
+> - **`@TaskQueue` is unsupported**: Because calls do not use Flutter Engine message queues, `@TaskQueue` annotations must be removed from the Pigeon file.
+=======
+> - **`@ProxyApi` is unsupported**: Move any `@ProxyApi` definitions into a separate Pigeon file without `useFfi` / `useJni`. (`@HostApi` `Stream<T>` methods are supported with Native Interop; migrate any legacy `@EventChannelApi` definitions to `@HostApi` `Stream<T>` methods.) Swift FFI also requires `SwiftOptions.includeErrorClass: true` (use a distinct `errorClassName` per file if multiple Swift FFI files share a module).
+> - **`@TaskQueue` is unsupported**: Because calls do not use Flutter Engine message queues, `@TaskQueue` annotations must be removed from the Pigeon file.
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 > - **Migrating background work**:
 >   - *Option A (Native Concurrency)*: Replace `@TaskQueue` with `@async` in the Golubets definition file, and implement the generated Swift `async` or Kotlin `suspend` function on a background queue or coroutine dispatcher.
 >   - *Option B (Dart Isolates)*: Keep the method synchronous and call it from a worker isolate using `await Isolate.run(() => api.doSomething())`. Unlike platform channels, Native Interop Host API calls work out of the box in background isolates without `BackgroundIsolateBinaryMessenger`. Callers must ensure the isolate stays alive while there are pending asynchronous calls, as attempting to execute a callback after the isolate has terminated will cause a crash.
@@ -81,7 +106,7 @@ In your Golubets Dart definition file (`pigeons/<messages_file>.dart`), update `
 
 Swift FFI generates Objective-C bridging files under `<swift_output_dir>_objc_gen`:
 - **`.h` (Headers)**: Always generated to declare module interfaces and types.
-- **`.m` (Bridging Implementation)**: Generated when the schema includes callbacks, closures, Flutter APIs, or Objective-C blocks requiring trampoline implementations.
+- **`.m` (Bridging Implementation)**: Generated when the schema includes async methods, `Stream<T>` methods, callbacks, closures, Flutter APIs, or Objective-C blocks requiring trampoline implementations.
 - **`.o` (Temporary Object Files)**: Intermediate binary files generated during `ffigen`/`swiftgen` AST parsing. These are **not** needed after code generation and must **not** be committed to version control (they can be deleted or added to `.gitignore`).
 
 Both CocoaPods and Swift Package Manager (SPM) must be configured to compile these Objective-C sources:
@@ -123,7 +148,13 @@ targets: [
 
 > [!IMPORTANT]
 > **Keep `FlutterFramework`, but do NOT add `<plugin_name>_objc_gen` to `Package.swift` if no `.m` file is generated!**
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
 > If your Golubets schema only has synchronous `@HostApi()` methods, `ffigen` only generates a `.h` header (and a temporary `.o` file that should be deleted/ignored) in `<swift_output_dir>_objc_gen`, without a `.m` file. Keep the `FlutterFramework` package and `.product(name: "FlutterFramework", package: "FlutterFramework")` target dependency, but omit `my_plugin_objc_gen` — SwiftPM requires every `.target` to have at least one compilable source file (`.m`, `.c`, or `.swift`), so declaring `<plugin_name>_objc_gen` without a `.m` file will cause `flutter build ios`/`macos` to fail with:
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+> If your Pigeon schema only has synchronous `@HostApi()` methods, `ffigen` only generates a `.h` header (and a temporary `.o` file that should be deleted/ignored) in `<swift_output_dir>_objc_gen`, without a `.m` file. Keep the `FlutterFramework` package and `.product(name: "FlutterFramework", package: "FlutterFramework")` target dependency, but omit `my_plugin_objc_gen` — SwiftPM requires every `.target` to have at least one compilable source file (`.m`, `.c`, or `.swift`), so declaring `<plugin_name>_objc_gen` without a `.m` file will cause `flutter build ios`/`macos` to fail with:
+=======
+> If your Pigeon schema only has non-streaming synchronous `@HostApi()` methods, `ffigen` only generates a `.h` header (and a temporary `.o` file that should be deleted/ignored) in `<swift_output_dir>_objc_gen`, without a `.m` file. Keep the `FlutterFramework` package and `.product(name: "FlutterFramework", package: "FlutterFramework")` target dependency, but omit `my_plugin_objc_gen` — SwiftPM requires every `.target` to have at least one compilable source file (`.m`, `.c`, or `.swift`), so declaring `<plugin_name>_objc_gen` without a `.m` file will cause `flutter build ios`/`macos` to fail with:
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 > `Error (Xcode): Build input file cannot be found: '.../<plugin_name>_objc_gen.o'`
 
 ### 3.3 Application & Example App Targets
@@ -355,7 +386,13 @@ F DartJNI : JNI is not initialized. Are you trying to invoke a Java API from Dar
 
 ### 6.9 Xcode Build Error: `Build input file cannot be found: '.../<plugin_name>_objc_gen.o'`
 If an iOS or macOS SwiftPM build fails because `<plugin_name>_objc_gen.o` cannot be found:
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
 - **Cause**: `Package.swift` defines a `<plugin_name>_objc_gen` target, but `ffigen` did not generate a `.m` implementation file in `Sources/<plugin_name>_objc_gen/` (because the Golubets schema has no async callbacks, closures, or `@FlutterApi` methods requiring Objective-C trampolines). Without a `.m` source file, SwiftPM does not produce an object file for the target. (Note: any `.o` file produced inside `Sources/<plugin_name>_objc_gen/` during `ffigen` execution is a temporary `swiftc` artifact and must be deleted/ignored, never committed.)
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+- **Cause**: `Package.swift` defines a `<plugin_name>_objc_gen` target, but `ffigen` did not generate a `.m` implementation file in `Sources/<plugin_name>_objc_gen/` (because the Pigeon schema has no async callbacks, closures, or `@FlutterApi` methods requiring Objective-C trampolines). Without a `.m` source file, SwiftPM does not produce an object file for the target. (Note: any `.o` file produced inside `Sources/<plugin_name>_objc_gen/` during `ffigen` execution is a temporary `swiftc` artifact and must be deleted/ignored, never committed.)
+=======
+- **Cause**: `Package.swift` defines a `<plugin_name>_objc_gen` target, but `ffigen` did not generate a `.m` implementation file in `Sources/<plugin_name>_objc_gen/` (because the Pigeon schema has no async callbacks, `Stream<T>` methods, closures, or `@FlutterApi` methods requiring Objective-C trampolines). Without a `.m` source file, SwiftPM does not produce an object file for the target. (Note: any `.o` file produced inside `Sources/<plugin_name>_objc_gen/` during `ffigen` execution is a temporary `swiftc` artifact and must be deleted/ignored, never committed.)
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 - **Solution**: Remove the `<plugin_name>_objc_gen` target and its dependency entry from `Package.swift`.
 
 ### 6.10 `ClassNotFoundException` or `NoSuchMethodError` in Android Release Builds (JNI)
@@ -375,5 +412,11 @@ If creating and destroying a secondary `FlutterEngine` causes subsequent Dart ca
   - Register and unregister with the engine: `MyApiRegistrar().register(this, binding)` / `MyApiRegistrar().unregister(this, binding)` in Kotlin (or `register(api, flutterEngine)` / `unregister(api, flutterEngine)` in an app), and `MyApiSetup.register(api: instance, registrar: registrar)` / `MyApiSetup.unregister(api: self, registrar: registrar)` in Swift. On iOS, call `registrar.publish(instance)` so `detachFromEngine(for:)` runs.
   - Resolve the first Dart handle early in startup (for example at the start of `main()`; on Android not in `registerWith`, where JNI isn't initialized yet) so each engine's isolate binds to its own engine when exact engine identifiers aren't available.
   - In native code, look up `@FlutterApi` instances with `MyFlutterApiRegistrar().getInstance(binding)` / `getInstance(flutterEngine)` (Kotlin) or `getInstance(registrar:)` (Swift).
+<<<<<<< HEAD:packages/golubets/skills/native-interop-migration/SKILL.md
   - **Per-Engine State Caveat**: Routing to the calling engine is exact on an engine's root isolate when native code knows the engine identifier (always for Kotlin `register(api, flutterEngine)`, and for plugin bindings/registrars on **Flutter 3.50.0 or higher**). Otherwise (on Flutter < 3.50.0, and in background isolates via `Isolate.spawn` / `Isolate.run`, which have no `PlatformDispatcher.engineId`), routing is best-effort and can misroute engines created back-to-back before their Dart starts, a Golubets file whose first lookup happens lazily while another engine is attached, or calls from background isolates. macOS plugins get no detach callback, so macOS registrations outlive their engine. Plugins holding engine-specific state (such as `ActivityAware` activities, `TextureRegistry`, or view controllers) in these cases should register under a unique `messageChannelSuffix` per engine or keep engine-scoped operations on platform channels / `@ProxyApi` (and on macOS, stay on platform channels for now). See [Step 5 of the Native Interop Guide](../../native_interop_guide.md#step-5-plugin-registration-deregistration-and-multi-engine-support).
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089:packages/golubets/skills/native-interop-migration/SKILL.md
+  - **Per-Engine State Caveat**: Routing to the calling engine is exact on an engine's root isolate when native code knows the engine identifier (always for Kotlin `register(api, flutterEngine)`, and for plugin bindings/registrars on **Flutter 3.50.0 or higher**). Otherwise (on Flutter < 3.50.0, and in background isolates via `Isolate.spawn` / `Isolate.run`, which have no `PlatformDispatcher.engineId`), routing is best-effort and can misroute engines created back-to-back before their Dart starts, a Pigeon file whose first lookup happens lazily while another engine is attached, or calls from background isolates. macOS plugins get no detach callback, so macOS registrations outlive their engine. Plugins holding engine-specific state (such as `ActivityAware` activities, `TextureRegistry`, or view controllers) in these cases should register under a unique `messageChannelSuffix` per engine or keep engine-scoped operations on platform channels / `@ProxyApi` (and on macOS, stay on platform channels for now). See [Step 5 of the Native Interop Guide](../../native_interop_guide.md#step-5-plugin-registration-deregistration-and-multi-engine-support).
+=======
+  - **Per-Engine State Caveat**: Routing to the calling engine is exact on an engine's root isolate when native code knows the engine identifier (always for Kotlin `register(api, flutterEngine)`, and for plugin bindings/registrars on **Flutter 3.50.0 or higher**). Otherwise (on Flutter < 3.50.0, and in background isolates via `Isolate.spawn` / `Isolate.run`, which have no `PlatformDispatcher.engineId`), routing is best-effort and can misroute engines created back-to-back before their Dart starts, a Pigeon file whose first lookup happens lazily while another engine is attached, or calls from background isolates. macOS plugins get no detach callback, so macOS registrations outlive their engine. Plugins holding engine-specific state (such as `ActivityAware` activities, `TextureRegistry`, or view controllers) in these cases should register under a unique `messageChannelSuffix` per engine or keep engine-scoped operations on platform channels / `@ProxyApi` (and on macOS, stay on platform channels for now). See [Step 5 of the Native Interop Guide](https://github.com/flutter/packages/blob/main/packages/pigeon/native_interop_guide.md#step-5-plugin-registration-deregistration-and-multi-engine-support).
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b:packages/golubets/skills/pigeon-native-interop-migration/SKILL.md
 

@@ -8,8 +8,16 @@ set -o pipefail
 
 # The name here must match remove_simulator.sh
 readonly DEVICE_NAME=Flutter-iPhone
+<<<<<<< HEAD
 readonly DEVICE=com.apple.CoreSimulator.SimDeviceType.iPhone-17
 readonly OS=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+||||||| 1799e4bd21d8f48e80fd843d2d84495c91ba6089
+readonly DEVICE=com.apple.CoreSimulator.SimDeviceType.iPhone-14
+readonly OS=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+=======
+readonly DEVICE=com.apple.CoreSimulator.SimDeviceType.iPhone-14
+readonly OS=com.apple.CoreSimulator.SimRuntime.iOS-27-2
+>>>>>>> c9f867f4665e58b9e2cba58db70c2e893db08b3b
 
 # Delete any existing devices named Flutter-iPhone. Having more than one may
 # cause issues when builds target the device.
