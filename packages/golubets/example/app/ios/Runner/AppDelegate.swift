@@ -63,6 +63,7 @@ private class GolubetsFlutterApi {
 // #enddocregion swift-class-flutter
 
 // #docregion swift-class-event
+<<<<<<< HEAD
 class EventListener: StreamEventsStreamHandler {
   var eventSink: GolubetsEventSink<PlatformEvent>?
 
@@ -73,8 +74,38 @@ class EventListener: StreamEventsStreamHandler {
   func onIntEvent(event: Int64) {
     if let eventSink = eventSink {
       eventSink.success(.intEvent(data: event))
+||||||| 75afda6aa6166c55c97ef1451d79f6a2d75b52ac
+class EventListener: StreamEventsStreamHandler {
+  var eventSink: PigeonEventSink<PlatformEvent>?
+
+  override func onListen(withArguments arguments: Any?, sink: PigeonEventSink<PlatformEvent>) {
+    eventSink = sink
+  }
+
+  func onIntEvent(event: Int64) {
+    if let eventSink = eventSink {
+      eventSink.success(IntEvent(data: event))
+=======
+private class EventStreamImplementation: EventStreamHostApi {
+  func streamEvents() -> AsyncThrowingStream<PlatformEvent, Error> {
+    AsyncThrowingStream { continuation in
+      let task = Task {
+        for count: Int64 in 0..<100 {
+          if Task.isCancelled { break }
+          if (count % 2) == 0 {
+            continuation.yield(IntEvent(data: count))
+          } else {
+            continuation.yield(StringEvent(data: String(count)))
+          }
+          try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in task.cancel() }
+>>>>>>> be9deea99048144c67c617406791d3c75b5ff4e1
     }
   }
+<<<<<<< HEAD
 
   func onStringEvent(event: String) {
     if let eventSink = eventSink {
@@ -92,10 +123,25 @@ class EventListener: StreamEventsStreamHandler {
     eventSink?.endOfStream()
     eventSink = nil
   }
+||||||| 75afda6aa6166c55c97ef1451d79f6a2d75b52ac
+
+  func onStringEvent(event: String) {
+    if let eventSink = eventSink {
+      eventSink.success(StringEvent(data: event))
+    }
+  }
+
+  func onEventsDone() {
+    eventSink?.endOfStream()
+    eventSink = nil
+  }
+=======
+>>>>>>> be9deea99048144c67c617406791d3c75b5ff4e1
 }
 
 // #enddocregion swift-class-event
 
+<<<<<<< HEAD
 func sendEvents(_ eventListener: EventListener) {
   var timer: Timer?
   var count: Int64 = 0
@@ -118,6 +164,29 @@ func sendEvents(_ eventListener: EventListener) {
   }
 }
 
+||||||| 75afda6aa6166c55c97ef1451d79f6a2d75b52ac
+func sendEvents(_ eventListener: EventListener) {
+  var timer: Timer?
+  var count: Int64 = 0
+  timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+    DispatchQueue.main.async {
+      if count >= 100 {
+        eventListener.onEventsDone()
+        timer?.invalidate()
+      } else {
+        if (count % 2) == 0 {
+          eventListener.onIntEvent(event: Int64(count))
+        } else {
+          eventListener.onStringEvent(event: String(count))
+        }
+        count += 1
+      }
+    }
+  }
+}
+
+=======
+>>>>>>> be9deea99048144c67c617406791d3c75b5ff4e1
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -127,9 +196,8 @@ func sendEvents(_ eventListener: EventListener) {
     let binaryMessenger = engineBridge.applicationRegistrar.messenger()
     ExampleHostApiSetup.setUp(binaryMessenger: binaryMessenger, api: api)
     // #docregion swift-init-event
-    let eventListener = EventListener()
-    StreamEventsStreamHandler.register(with: binaryMessenger, streamHandler: eventListener)
+    EventStreamHostApiSetup.setUp(
+      binaryMessenger: binaryMessenger, api: EventStreamImplementation())
     // #enddocregion swift-init-event
-    sendEvents(eventListener)
   }
 }
